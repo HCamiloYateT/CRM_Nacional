@@ -3,9 +3,8 @@
   if (isTRUE(es_admin) || is.null(usuario)) return(datos)
   if (length(usuario) != 1L || is.na(usuario) || !nzchar(trimws(usuario))) return(datos[0, , drop = FALSE])
   cuenta <- toupper(trimws(usuario))
-  equivalencias <- if (exists("VENDEDORES_DATA", inherits = TRUE)) {
-    toupper(VENDEDORES_DATA$Nombre[toupper(VENDEDORES_DATA$Asesor) == cuenta])
-  } else character()
+  vendedores <- VendedoresData(incluir_inactivos = TRUE)
+  equivalencias <- toupper(vendedores$Nombre[toupper(vendedores$Asesor) == cuenta])
   responsable <- vapply(as.character(datos$Responsable), function(x) {
     if (is.na(x)) return(FALSE)
     any(toupper(trimws(strsplit(x, "|", fixed = TRUE)[[1]])) %in% c(cuenta, equivalencias))

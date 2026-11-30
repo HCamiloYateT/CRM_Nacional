@@ -10,7 +10,7 @@
 IndFormularioUI <- function(id, open = FALSE) {
   ns <- shiny::NS(id)
   catalogos <- Choices()
-  catalogos$personas <- as.character(catalogos$personas %||% character())
+  catalogos$personas <- catalogos$personas %||% character()
   catalogos$segmento <- as.character(catalogos$segmento %||% character())
 
   .accion_formulario_ui(id, racafeShiny::racafeCollapsible(

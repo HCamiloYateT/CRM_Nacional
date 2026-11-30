@@ -4,6 +4,20 @@
   "/home/compartido/data/CRM_Nacional/choices.rds"
 )
 .ADMON_CHOICES_LOCK <- paste0(.ADMON_CHOICES_RDS, ".lock")
+.ADMON_USUARIOS_RDS <- Sys.getenv(
+  "CRM_USUARIOS_RDS",
+  "/home/compartido/data/CRM_Nacional/usuarios.rds"
+)
+.ADMON_USUARIOS_LOCK <- paste0(.ADMON_USUARIOS_RDS, ".lock")
+.admon_usuarios_actualizacion <- shiny::reactiveVal(0L)
+
+.ADMON_USUARIOS_INICIALES <- data.frame(
+  usuario = c("CMEDINA", "JGCANON", "LABOYACA", "GACORREDOR"),
+  nombre = c("Carlos Medina", "Jonathan Cañón", "Luis Boyacá", "Gustavo Corredor"),
+  correo = c("cmedina@racafe.com", "jgcanon@racafe.com", "laboyaca@racafe.com", "gacorredor@racafe.com"),
+  vigente = TRUE,
+  stringsAsFactors = FALSE
+)
 
 # Opciones iniciales para RDS anteriores; nunca reemplazan un catálogo existente o vacío.
 .ADMON_CHOICES_INICIALES <- list(

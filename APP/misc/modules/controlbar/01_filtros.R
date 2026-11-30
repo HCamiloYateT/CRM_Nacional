@@ -1,9 +1,19 @@
 # Helpers ----
 .filtros_choices <- function(x, incluir_sin_dato = TRUE) {
-  x <- trimws(as.character(x))
-  x <- x[!is.na(x) & nzchar(x)]
-  if (!incluir_sin_dato) x <- setdiff(x, "SIN DATO")
-  unique(x)
+  etiquetas <- names(x)
+  valores <- trimws(as.character(x))
+  validos <- !is.na(valores) & nzchar(valores)
+  valores <- valores[validos]
+  if (!is.null(etiquetas)) etiquetas <- etiquetas[validos]
+  if (!incluir_sin_dato) {
+    validos <- valores != "SIN DATO"
+    valores <- valores[validos]
+    if (!is.null(etiquetas)) etiquetas <- etiquetas[validos]
+  }
+  unicos <- !duplicated(valores)
+  valores <- valores[unicos]
+  if (!is.null(etiquetas)) names(valores) <- etiquetas[unicos]
+  valores
 }
 
 .filtros_seleccion <- function(actual, disponibles) {
@@ -54,8 +64,9 @@ Filtros <- function(id, usuario, es_admin, dat) {
     actualizar <- function(id, choices, selected = choices) {
       choices <- .filtros_choices(choices)
       selected <- intersect(as.character(selected), choices)
+      etiquetas <- names(choices)
       .crm_update_select(session, id,
-                                      choices = stats::setNames(choices, toupper(choices)),
+                                      choices = stats::setNames(choices, if (is.null(etiquetas)) toupper(choices) else etiquetas),
                                       selected = selected)
     }
     capturar <- function() {
@@ -79,9 +90,12 @@ Filtros <- function(id, usuario, es_admin, dat) {
     observeEvent(list(disponibles(), usuario(), es_admin()), {
       x <- disponibles()
       catalogos <- catalogos_rv()
-      asesores <- intersect(.filtros_choices(catalogos$personas, FALSE), .filtros_choices(x$Asesor, FALSE))
+      personas <- .filtros_choices(catalogos$personas, FALSE)
+      asesores <- personas[personas %in% .filtros_choices(x$Asesor, FALSE)]
       autorizado <- isTRUE(es_admin())
-      permitidos <- if (autorizado) asesores else intersect(asesores, toupper(trimws(as.character(usuario()))))
+      permitidos <- if (autorizado) asesores else {
+        asesores[asesores %in% toupper(trimws(as.character(usuario())))]
+      }
       asesores_permitidos(permitidos)
       actualizar("FT_Asesor", permitidos, .crm_seleccion_opciones(input, session, "FT_Asesor", permitidos))
       racafeForms::racafeUpdateEnabled(session, "FT_Asesor", enabled = autorizado)
