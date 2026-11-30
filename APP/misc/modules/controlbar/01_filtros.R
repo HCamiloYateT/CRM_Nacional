@@ -45,7 +45,7 @@ FiltrosUI <- function(id) {
   )
 }
 
-Filtros <- function(id, usuario, es_admin, dat) {
+Filtros <- function(id, usuario, es_admin, dat, catalogo_asesores) {
   moduleServer(id, function(input, output, session) {
     # Constantes ----
     filtros_aplicados_rv <- reactiveVal(NULL)
@@ -101,7 +101,7 @@ Filtros <- function(id, usuario, es_admin, dat) {
       catalogos <- catalogos_rv()
       personas <- .filtros_choices(catalogos$personas, FALSE)
       autorizado <- isTRUE(es_admin())
-      cuenta <- toupper(trimws(as.character(usuario())))
+      cuenta <- .admon_asesor_codigo(usuario(), catalogo_asesores())
       permitidos <- if (autorizado) personas else {
         personas[personas %in% cuenta]
       }

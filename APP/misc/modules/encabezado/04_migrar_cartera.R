@@ -189,7 +189,7 @@ MigrarCartera <- function(id, usr, es_admin, clientes_raw,
       on.exit(racafeShiny::racafeUpdateOverlayLoader(session, "migracion_loader", FALSE), add = TRUE)
 
       tryCatch({
-        .admon_usuario_exigir_activo(propuesta$destino)
+        asesor_destino <- .admon_asesor_nombre_crm(propuesta$destino)
         vigente <- racafeBD::CargarDatos("CRMNALCLIENTE")
         actual <- ultimo_registro(vigente)
         base <- actual %>%
@@ -215,7 +215,7 @@ MigrarCartera <- function(id, usr, es_admin, clientes_raw,
           dplyr::transmute(
             FecProceso = Sys.time(), Usr = usr(), LinNegCod, CLCliNit,
             CliNitPpal, Segmento, SSPpto, MNFCCPpto,
-            Asesor = propuesta$destino, NumMesesRecuperar, Excluir
+            Asesor = asesor_destino, NumMesesRecuperar, Excluir
           )
         if (!nrow(payload)) stop("No hay cuentas disponibles para migrar.")
         racafeBD::AgregarDatos(payload, "CRMNALCLIENTE")

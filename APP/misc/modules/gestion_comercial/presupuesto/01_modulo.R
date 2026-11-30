@@ -102,7 +102,7 @@ TablaDetalleDat <- function(id, dat) {
 
 # Presupuesto ----
 
-PresupuestoUI <- function(id) {
+PresupuestoUI <- function(id, mostrar_auditoria = FALSE) {
   ns <- NS(id)
   tagList(
     # KPIs principales
@@ -128,6 +128,10 @@ PresupuestoUI <- function(id) {
         )
       ),
       column(12, uiOutput(ns("nota_presupuesto")))
+    ),
+    if (isTRUE(mostrar_auditoria)) fluidRow(
+      .crm_seccion_presupuesto(title = "Auditoría de presupuesto", collapsed = TRUE,
+        gt::gt_output(ns("auditoria_presupuesto")), gt::gt_output(ns("auditoria_referencia")))
     ),
     # Switch vista acumulada / mensual para graficos de serie
     fluidRow(
@@ -235,7 +239,7 @@ PresupuestoUI <- function(id) {
   )
 }
 Presupuesto <- function(id, dat, clientes_raw, filtros = NULL, margenes_pyg = NULL, maestro = NULL,
-                        catalogo_asesores = NULL) {
+                        catalogo_asesores = NULL, es_admin = function() FALSE) {
   moduleServer(id, function(input, output, session) {
     .detalle_lotes_rv <- reactiveVal(data.frame(FecFact = as.Date(character()), PerRazSoc = character(),
                                                CLLinNegNo = character(), CLLotCod = numeric(), Asesor = character(),
@@ -786,6 +790,7 @@ Presupuesto <- function(id, dat, clientes_raw, filtros = NULL, margenes_pyg = NU
           SSPpto = suppressWarnings(as.numeric(SSPpto)),
           MNFCCPpto = suppressWarnings(as.numeric(MNFCCPpto)),
           LinNegocio = ifelse(LinNegCod == 10000, "CONVENCIONALES", "A LA MEDIDA"),
+          AsesorCRM = as.character(Asesor),
           Asesor = .admon_asesor_codigo(Asesor, catalogo),
           Segmento = coalesce(na_if(trimws(as.character(Segmento)), ""), "SIN DATO")
         ) %>%
@@ -801,6 +806,7 @@ Presupuesto <- function(id, dat, clientes_raw, filtros = NULL, margenes_pyg = NU
           CliNitPpal = dplyr::first(CliNitPpal),
           Segmento = dplyr::first(Segmento),
           Asesor = dplyr::first(Asesor),
+          AsesorCRM = dplyr::first(AsesorCRM),
           Depto = dplyr::first(Depto),
           Mpio = dplyr::first(Mpio),
           PerRazSoc = dplyr::first(PerRazSoc),
@@ -1320,17 +1326,15 @@ Presupuesto <- function(id, dat, clientes_raw, filtros = NULL, margenes_pyg = NU
     }, ignoreInit = FALSE)
     
     # Auditoría presupuesto ----
-    observeEvent({
-      req(isTRUE(getOption("crm.auditoria", FALSE)))
-      list(clientes_presupuesto_r(), filtros_r())
-    }, {
+    auditoria_presupuesto_r <- reactive({
+      req(isTRUE(es_admin()))
       base <- snapshot_presupuesto_r()
       aplicado <- clientes_presupuesto_r()
       f <- filtros_r()
       permitidos <- unname(.admon_usuarios_choices())
       filtros <- f %||% list(asesor = permitidos, segmento = unique(base$Segmento),
                              linneg = c("CONVENCIONALES", "A LA MEDIDA"))
-      resumen <- base %>%
+      base %>%
         left_join(aplicado %>% transmute(CLCliNit, LinNegCod, Aplicado = TRUE),
                   by = c("CLCliNit", "LinNegCod"), relationship = "one-to-one") %>%
         mutate(Motivo = case_when(
@@ -1342,24 +1346,51 @@ Presupuesto <- function(id, dat, clientes_raw, filtros = NULL, margenes_pyg = NU
           !LinNegocio %in% filtros$linneg ~ "Filtro de línea",
           TRUE ~ "Filtro de categoría o producto"
         )) %>%
-        group_by(LinNegCod, Asesor, Motivo) %>%
+        group_by(LinNegCod, AsesorCRM, Asesor, Motivo) %>%
         summarise(Cuentas = n(), Sacos = sum(SSPpto), Margen = sum(MNFCCPpto), .groups = "drop")
+    })
+    auditoria_referencia_r <- reactive({
+      req(isTRUE(es_admin()), periodo_r() == 2026L)
+      referencia <- tibble::tibble(LinNegCod = c(10000, 21000),
+                                   SacosReferencia = c(69324.285714, 9996),
+                                   MargenReferencia = c(2048576000, 2219532000))
+      clientes_presupuesto_r() %>% group_by(LinNegCod) %>%
+        summarise(Sacos = sum(SSPpto), Margen = sum(MNFCCPpto), .groups = "drop") %>%
+        right_join(referencia, by = "LinNegCod") %>%
+        mutate(Sacos = coalesce(Sacos, 0), Margen = coalesce(Margen, 0),
+               DifSacos = Sacos - SacosReferencia, DifMargen = Margen - MargenReferencia)
+    })
+    output$auditoria_presupuesto <- gt::render_gt({
+      req(isTRUE(es_admin()))
+      datos <- auditoria_presupuesto_r()
+      validate(need(nrow(datos) > 0L, "No hay registros de CRMNALCLIENTE para el período seleccionado."))
+      gt::gt(datos) %>%
+        gt::tab_header(title = paste("Metas de CRMNALCLIENTE", periodo_r())) %>%
+        gt::cols_label(LinNegCod = "Línea", AsesorCRM = "Asesor en CRMNALCLIENTE", Asesor = "Código aplicado",
+                       Cuentas = "Cuentas", Margen = "Margen FCC") %>%
+        gt::fmt_number(columns = Sacos, decimals = 2) %>%
+        gt::fmt_currency(columns = Margen, currency = "COP", decimals = 0) %>%
+        racafeShiny::gt_minimal_style()
+    })
+    output$auditoria_referencia <- gt::render_gt({
+      req(isTRUE(es_admin()), periodo_r() == 2026L)
+      gt::gt(auditoria_referencia_r()) %>%
+        gt::tab_header(title = "Presupuesto filtrado frente a la referencia anual 2026") %>%
+        gt::cols_label(LinNegCod = "Línea", SacosReferencia = "Sacos de referencia", DifSacos = "Diferencia de sacos",
+          MargenReferencia = "Margen de referencia", DifMargen = "Diferencia de margen") %>%
+        gt::fmt_number(columns = c(Sacos, SacosReferencia, DifSacos), decimals = 2) %>%
+        gt::fmt_currency(columns = c(Margen, MargenReferencia, DifMargen), currency = "COP", decimals = 0) %>%
+        racafeShiny::gt_minimal_style()
+    })
+    observeEvent({
+      req(isTRUE(getOption("crm.auditoria", FALSE)), isTRUE(es_admin()))
+      auditoria_presupuesto_r()
+    }, {
       cat("\nPresupuesto anual CRMNALCLIENTE", periodo_r(), "por línea, asesor y motivo\n")
-      print(resumen, n = Inf)
-      if (periodo_r() == 2026L) {
-        referencia <- tibble::tibble(LinNegCod = c(10000, 21000),
-                                     SacosReferencia = c(69324.285714, 9996),
-                                     MargenReferencia = c(2048576000, 2219532000))
-        comparacion <- aplicado %>% group_by(LinNegCod) %>%
-          summarise(Sacos = sum(SSPpto), Margen = sum(MNFCCPpto), .groups = "drop") %>%
-          right_join(referencia, by = "LinNegCod") %>%
-          mutate(DifSacos = coalesce(Sacos, 0) - SacosReferencia,
-                 DifMargen = coalesce(Margen, 0) - MargenReferencia)
-        cat("\nMetas filtradas frente a la referencia anual 2026 del repositorio\n")
-        print(comparacion, n = Inf)
-      }
+      print(auditoria_presupuesto_r(), n = Inf)
+      if (periodo_r() == 2026L) print(auditoria_referencia_r(), n = Inf)
     }, ignoreInit = FALSE)
-    
+
     # Conciliación explicable del mismo universo cerrado por claves originales ----
     conciliacion_registros_r <- reactive({
       fuente <- pyg_referencia_r(); cierre <- cierre_pyg_r()
@@ -2007,6 +2038,11 @@ Presupuesto <- function(id, dat, clientes_raw, filtros = NULL, margenes_pyg = NU
           )
         )
       
+      limites <- c(df$.b_verde, df$.act)
+      limites <- limites[is.finite(limites)]
+      shiny::validate(shiny::need(length(limites) > 0L, "Sin datos de velocidad para los filtros aplicados."))
+      x_max <- max(1, limites * 1.05)
+
       bar_w  <- 0.25
       band_w <- 0.55
       
@@ -2044,8 +2080,6 @@ Presupuesto <- function(id, dat, clientes_raw, filtros = NULL, margenes_pyg = NU
           ),
           hoverinfo = "skip", showlegend = TRUE
         )
-      
-      x_max <- max(df$.b_verde * 1.05, df$.act * 1.05, na.rm = TRUE)
       
       p %>%
         layout(

@@ -175,11 +175,20 @@
 # Resolver asignaciones históricas guardadas con el nombre de la persona.
 .admon_asesor_codigo <- function(x, catalogo) {
   codigo <- .admon_usuario_codigo(x)
-  nombres <- .admon_usuario_codigo(catalogo$nombre)
-  unicos <- !duplicated(nombres) & !duplicated(nombres, fromLast = TRUE)
-  indice <- match(codigo, nombres[unicos])
+  normalizar <- function(valor) {
+    valor <- stringi::stri_trans_general(.admon_usuario_codigo(valor), "Latin-ASCII")
+    gsub("[[:space:]]+", " ", valor)
+  }
+  nombres_crm <- .ADMON_ASESORES_CRM[names(.ADMON_ASESORES_CRM) %in% catalogo$usuario]
+  alias <- c(catalogo$nombre, unname(nombres_crm), "JONATHAN")
+  usuarios <- c(catalogo$usuario, names(nombres_crm), "JGCANON")
+  alias <- normalizar(alias)
+  pares <- unique(data.frame(alias, usuario = usuarios))
+  unicos <- !duplicated(pares$alias) & !duplicated(pares$alias, fromLast = TRUE) &
+    pares$usuario %in% catalogo$usuario
+  indice <- match(normalizar(codigo), pares$alias[unicos])
   resolver <- !is.na(indice) & !codigo %in% catalogo$usuario
-  codigo[resolver] <- catalogo$usuario[unicos][indice[resolver]]
+  codigo[resolver] <- pares$usuario[unicos][indice[resolver]]
   codigo
 }
 
@@ -195,6 +204,19 @@
     stop("Seleccione un asesor activo en el catálogo de usuarios CRM.", call. = FALSE)
   }
   invisible(codigo)
+}
+
+# Guardar el nombre comercial en CRMNALCLIENTE y usar el código en filtros y permisos.
+.admon_asesor_nombre_crm <- function(valor) {
+  catalogo <- .admon_usuarios_filas()
+  codigo <- .admon_asesor_codigo(valor, catalogo)
+  .admon_usuario_exigir_activo(codigo)
+  nombre <- unname(.ADMON_ASESORES_CRM[codigo])
+  if (is.na(nombre)) nombre <- .admon_usuario_codigo(catalogo$nombre[match(codigo, catalogo$usuario)])
+  if (!identical(.admon_asesor_codigo(nombre, catalogo), codigo)) {
+    stop("El nombre del asesor no identifica un usuario único en el catálogo.", call. = FALSE)
+  }
+  nombre
 }
 
 .admon_usuarios_bloqueo <- function(accion, espera = 8) {
