@@ -61,19 +61,24 @@
 
 .admon_usuarios_vacio <- function() {
   data.frame(usuario = character(), nombre = character(), correo = character(), vigente = logical(),
-             stringsAsFactors = FALSE)
+             orden = integer(), color = character(), stringsAsFactors = FALSE)
 }
 
 .admon_usuarios_validar <- function(datos) {
-  requeridas <- c("usuario", "nombre", "correo", "vigente")
-  if (!is.data.frame(datos) || !all(requeridas %in% names(datos))) {
+  basicas <- c("usuario", "nombre", "correo", "vigente")
+  if (!is.data.frame(datos) || !all(basicas %in% names(datos))) {
     stop("El catálogo de usuarios CRM tiene un formato incompatible.", call. = FALSE)
   }
+  if (!"orden" %in% names(datos)) datos$orden <- NA_integer_
+  if (!"color" %in% names(datos)) datos$color <- "#6C757D"
+  requeridas <- c(basicas, "orden", "color")
   datos <- datos[, requeridas, drop = FALSE]
   datos$usuario <- .admon_usuario_codigo(datos$usuario)
   datos$nombre <- trimws(as.character(datos$nombre))
   datos$correo <- tolower(trimws(as.character(datos$correo)))
   datos$vigente <- as.logical(datos$vigente)
+  datos$orden <- suppressWarnings(as.integer(datos$orden))
+  datos$color <- toupper(trimws(as.character(datos$color)))
   if (anyNA(datos$usuario) || any(!grepl("^[A-Z0-9._-]+$", datos$usuario)) || anyDuplicated(datos$usuario)) {
     stop("El catálogo contiene códigos de usuario inválidos o duplicados.", call. = FALSE)
   }
@@ -84,6 +89,12 @@
     stop("Todos los usuarios deben tener un correo válido del dominio @racafe.com.", call. = FALSE)
   }
   if (anyNA(datos$vigente)) stop("Todos los usuarios deben indicar si están vigentes.", call. = FALSE)
+  if (any(!is.na(datos$orden) & datos$orden < 1L)) {
+    stop("El orden de los usuarios debe ser un entero positivo.", call. = FALSE)
+  }
+  if (anyNA(datos$color) || any(!grepl("^#[0-9A-F]{6}$", datos$color))) {
+    stop("Todos los usuarios deben tener un color hexadecimal válido.", call. = FALSE)
+  }
   datos
 }
 
@@ -92,7 +103,7 @@
   .admon_usuarios_validar(readRDS(.ADMON_USUARIOS_RDS))
 }
 
-.admon_usuarios_base <- function() {
+.admon_usuarios_base <- function(guardados = NULL) {
   iniciales <- .ADMON_USUARIOS_INICIALES
   legado <- .admon_choices_leer()$personas %||% character()
   legado <- unique(.admon_usuario_codigo(unname(legado)))
@@ -101,10 +112,10 @@
   if (length(faltantes)) {
     iniciales <- rbind(iniciales, data.frame(
       usuario = faltantes, nombre = faltantes, correo = .admon_usuario_correo_defecto(faltantes),
-      vigente = TRUE, stringsAsFactors = FALSE
+      vigente = TRUE, orden = NA_integer_, color = "#6C757D", stringsAsFactors = FALSE
     ))
   }
-  guardados <- .admon_usuarios_leer_guardados()
+  if (is.null(guardados)) guardados <- .admon_usuarios_leer_guardados()
   if (nrow(guardados)) {
     iniciales <- iniciales[!iniciales$usuario %in% guardados$usuario, , drop = FALSE]
     iniciales <- rbind(iniciales, guardados)
@@ -112,8 +123,8 @@
   .admon_usuarios_validar(iniciales)
 }
 
-.admon_usuarios_filas <- function(pedidos = NULL, incluir_inactivos = TRUE) {
-  catalogo <- .admon_usuarios_base()
+.admon_usuarios_filas <- function(pedidos = NULL, incluir_inactivos = TRUE, guardados = NULL) {
+  catalogo <- .admon_usuarios_base(guardados)
   observados <- character()
   fechas <- as.Date(character())
   if (is.data.frame(pedidos)) {
@@ -138,18 +149,43 @@
   if (length(faltantes)) {
     catalogo <- rbind(catalogo, data.frame(
       usuario = faltantes, nombre = faltantes, correo = .admon_usuario_correo_defecto(faltantes),
-      vigente = FALSE, stringsAsFactors = FALSE
+      vigente = FALSE, orden = NA_integer_, color = "#6C757D", stringsAsFactors = FALSE
     ))
   }
   catalogo$ultimo_pedido <- fechas[match(catalogo$usuario, observados)]
   if (!incluir_inactivos) catalogo <- catalogo[catalogo$vigente, , drop = FALSE]
-  catalogo[order(!catalogo$vigente, catalogo$nombre, catalogo$usuario), , drop = FALSE]
+  orden_manual <- ifelse(is.na(catalogo$orden), Inf, catalogo$orden)
+  fecha_orden <- ifelse(is.na(catalogo$ultimo_pedido), Inf, -as.numeric(catalogo$ultimo_pedido))
+  catalogo[order(orden_manual, fecha_orden, catalogo$nombre, catalogo$usuario), , drop = FALSE]
 }
 
 .admon_usuarios_choices <- function() {
   catalogo <- .admon_usuarios_filas(incluir_inactivos = FALSE)
   etiquetas <- paste0(catalogo$nombre, " (", catalogo$usuario, ")")
   stats::setNames(catalogo$usuario, etiquetas)
+}
+
+.admon_usuarios_choices_codigos <- function(codigos, incluir_inactivos = TRUE) {
+  codigos <- unique(.admon_usuario_codigo(codigos))
+  codigos <- codigos[!is.na(codigos) & grepl("^[A-Z0-9._-]+$", codigos)]
+  catalogo <- .admon_usuarios_filas(incluir_inactivos = incluir_inactivos)
+  nombres <- catalogo$nombre[match(codigos, catalogo$usuario)]
+  nombres[is.na(nombres) | !nzchar(nombres)] <- codigos[is.na(nombres) | !nzchar(nombres)]
+  stats::setNames(codigos, paste0(nombres, " (", codigos, ")"))
+}
+
+.admon_usuario_datos <- function(usuario, incluir_inactivos = TRUE) {
+  catalogo <- .admon_usuarios_filas(incluir_inactivos = incluir_inactivos)
+  catalogo[catalogo$usuario == .admon_usuario_codigo(usuario), , drop = FALSE]
+}
+
+.admon_usuario_exigir_activo <- function(usuario) {
+  codigo <- .admon_usuario_codigo(usuario)
+  activos <- unname(.admon_usuarios_choices())
+  if (length(codigo) != 1L || is.na(codigo) || !codigo %in% activos) {
+    stop("Seleccione un asesor activo en el catálogo de usuarios CRM.", call. = FALSE)
+  }
+  invisible(codigo)
 }
 
 .admon_usuarios_bloqueo <- function(accion, espera = 8) {
@@ -169,10 +205,36 @@
   accion()
 }
 
-.admon_usuario_guardar <- function(usuario, nombre, correo, vigente, origen) {
+.admon_usuarios_persistir <- function(datos) {
+  datos <- .admon_usuarios_validar(datos)
+  carpeta <- dirname(.ADMON_USUARIOS_RDS)
+  archivo <- tempfile("usuarios_", tmpdir = carpeta, fileext = ".rds")
+  on.exit(unlink(archivo), add = TRUE)
+  saveRDS(datos, archivo, version = 3)
+  if (!file.rename(archivo, .ADMON_USUARIOS_RDS)) {
+    stop("No fue posible guardar el catálogo de usuarios.", call. = FALSE)
+  }
+  .admon_usuarios_actualizacion(shiny::isolate(.admon_usuarios_actualizacion()) + 1L)
+  invisible(TRUE)
+}
+
+.admon_usuarios_ordenar <- function(datos, usuario, posicion) {
+  claves <- datos$usuario
+  if (length(posicion) != 1L || is.na(posicion) || posicion != trunc(posicion) ||
+      !posicion %in% seq_along(claves) || !usuario %in% claves) {
+    stop("Indique una posición válida dentro del catálogo.", call. = FALSE)
+  }
+  claves <- append(claves[claves != usuario], usuario, after = posicion - 1L)
+  datos <- datos[match(claves, datos$usuario), , drop = FALSE]
+  datos$orden <- seq_len(nrow(datos))
+  datos
+}
+
+.admon_usuario_guardar <- function(usuario, nombre, correo, vigente, color, posicion, origen, pedidos) {
   usuario <- .admon_usuario_codigo(usuario)
   fila <- .admon_usuarios_validar(data.frame(
-    usuario = usuario, nombre = nombre, correo = correo, vigente = isTRUE(vigente), stringsAsFactors = FALSE
+    usuario = usuario, nombre = nombre, correo = correo, vigente = isTRUE(vigente), orden = NA_integer_,
+    color = color, stringsAsFactors = FALSE
   ))
   .admon_usuarios_bloqueo(function() {
     actuales <- .admon_usuarios_leer_guardados()
@@ -182,20 +244,24 @@
     if (!identical(registrado, origen)) {
       stop("El usuario cambió en otra sesión. Vuelva a seleccionarlo.", call. = FALSE)
     }
-    actuales <- actuales[actuales$usuario != usuario, , drop = FALSE]
-    actuales <- .admon_usuarios_validar(rbind(actuales, fila))
-    carpeta <- dirname(.ADMON_USUARIOS_RDS)
-    if (!dir.exists(carpeta) && !dir.create(carpeta, recursive = TRUE, showWarnings = FALSE)) {
-      stop("No fue posible crear la carpeta del catálogo de usuarios.", call. = FALSE)
-    }
-    archivo <- tempfile("usuarios_", tmpdir = carpeta, fileext = ".rds")
-    on.exit(unlink(archivo), add = TRUE)
-    saveRDS(actuales, archivo, version = 3)
-    if (!file.rename(archivo, .ADMON_USUARIOS_RDS)) {
-      stop("No fue posible guardar el catálogo de usuarios.", call. = FALSE)
-    }
-    .admon_usuarios_actualizacion(shiny::isolate(.admon_usuarios_actualizacion()) + 1L)
-    invisible(TRUE)
+    filas <- .admon_usuarios_filas(pedidos, incluir_inactivos = TRUE, guardados = actuales)
+    indice <- match(usuario, filas$usuario)
+    if (is.na(indice)) stop("El usuario ya no está disponible en el catálogo.", call. = FALSE)
+    filas[indice, c("nombre", "correo", "vigente", "color")] <- fila[c("nombre", "correo", "vigente", "color")]
+    filas <- .admon_usuarios_ordenar(filas, usuario, posicion)
+    .admon_usuarios_persistir(filas[c("usuario", "nombre", "correo", "vigente", "orden", "color")])
+  })
+}
+
+.admon_usuario_mover <- function(usuario, paso, pedidos) {
+  usuario <- .admon_usuario_codigo(usuario)
+  .admon_usuarios_bloqueo(function() {
+    filas <- .admon_usuarios_filas(pedidos, incluir_inactivos = TRUE)
+    posicion <- match(usuario, filas$usuario)
+    destino <- posicion + paso
+    if (is.na(posicion) || !destino %in% seq_len(nrow(filas))) return(invisible(FALSE))
+    filas <- .admon_usuarios_ordenar(filas, usuario, destino)
+    .admon_usuarios_persistir(filas[c("usuario", "nombre", "correo", "vigente", "orden", "color")])
   })
 }
 

@@ -91,13 +91,16 @@ Filtros <- function(id, usuario, es_admin, dat) {
       x <- disponibles()
       catalogos <- catalogos_rv()
       personas <- .filtros_choices(catalogos$personas, FALSE)
-      asesores <- personas[personas %in% .filtros_choices(x$Asesor, FALSE)]
       autorizado <- isTRUE(es_admin())
-      permitidos <- if (autorizado) asesores else {
-        asesores[asesores %in% toupper(trimws(as.character(usuario())))]
+      cuenta <- toupper(trimws(as.character(usuario())))
+      permitidos <- if (autorizado) personas else {
+        personas[personas %in% cuenta]
       }
       asesores_permitidos(permitidos)
-      actualizar("FT_Asesor", permitidos, .crm_seleccion_opciones(input, session, "FT_Asesor", permitidos))
+      seleccion <- if (autorizado) {
+        .crm_seleccion_opciones(input, session, "FT_Asesor", permitidos)
+      } else unname(permitidos)
+      actualizar("FT_Asesor", permitidos, seleccion)
       racafeForms::racafeUpdateEnabled(session, "FT_Asesor", enabled = autorizado)
       segmentos <- .filtros_choices(c(catalogos$segmento, x$Segmento))
       lineas <- .filtros_choices(catalogos$linneg, incluir_sin_dato = FALSE)

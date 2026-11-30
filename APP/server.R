@@ -244,7 +244,14 @@ server <- function(input, output, session) {
   
   ## Header ----
   output$user <- renderUI({
-    FormatearTexto(paste(usuario()) %>% HTML, negrita = TRUE, tamano_pct = 0.75, alineacion = "center", color = "#999")
+    cuenta <- .admon_usuario_codigo(usuario())
+    grupos <- stringr::str_to_upper(stringr::str_trim(grupo()))
+    mostrar_codigo <- identical(cuenta, "HCYATE") || any(grupos %in% c("ANALÍTICA", "ANALITICA"))
+    ficha <- .admon_usuario_datos(cuenta)
+    texto <- if (!mostrar_codigo && nrow(ficha)) ficha$nombre[[1]] else cuenta
+    color <- if (!mostrar_codigo && nrow(ficha)) ficha$color[[1]] else "#999999"
+    FormatearTexto(htmltools::HTML(htmltools::htmlEscape(texto)), negrita = TRUE, tamano_pct = 0.75,
+                   alineacion = "center", color = color)
   })
   
   ### Indicadores ----

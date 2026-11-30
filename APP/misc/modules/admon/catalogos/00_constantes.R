@@ -16,6 +16,8 @@
   nombre = c("Carlos Medina", "Jonathan Cañón", "Luis Boyacá", "Gustavo Corredor"),
   correo = c("cmedina@racafe.com", "jgcanon@racafe.com", "laboyaca@racafe.com", "gacorredor@racafe.com"),
   vigente = TRUE,
+  orden = NA_integer_,
+  color = c("#DA291C", "#0072B2", "#009E73", "#E69F00"),
   stringsAsFactors = FALSE
 )
 
