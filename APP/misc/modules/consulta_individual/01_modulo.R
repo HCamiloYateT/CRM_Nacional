@@ -100,7 +100,7 @@ ConsultaIndividual <- function(id, hechos, clientes, filtros, usuario, es_admin,
     })
     unidades_edicion <- shiny::reactive({
       shiny::req(isTRUE(es_admin()))
-      .in_edicion_unidades(clientes(), datos_dimensiones(), entidad(), filtros(), directorio())
+      .in_edicion_unidades(clientes(), hechos(), entidad(), directorio())
     })
     output$edicion_comercial <- .crm_render_ui({
       e <- entidad()
