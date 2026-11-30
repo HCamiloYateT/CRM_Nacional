@@ -385,7 +385,7 @@ server <- function(input, output, session) {
   ## Body ----
   # Fuentes del resumen disponibles antes de abrir sus pestañas ----
   presupuesto_mod <- Presupuesto("GC_Presupuesto_mod", dat = data_facturada, maestro = data_t,
-    clientes_raw = clientes_raw_cache, filtros = filtros, catalogo_asesores = catalogo_asesores,
+    clientes_raw = clientes_raw_cache, filtros = filtros, catalogo_asesores = catalogo_asesores, es_admin = es_admin,
     margenes_pyg = reactive(exportacion_rv()$homologaciones$margenes_pyg))
   validacion_mod <- isolate(ValidacionFinanciera(id = "ValidacionFinanciera", filtros = filtros,
     dat = reactive(dplyr::filter(maestro_base_comercial(), EstadoFinanciero != "PROYECTADO")),
@@ -472,7 +472,7 @@ server <- function(input, output, session) {
   #### Presupuesto ----
   
   CargarTabUnaVez("GC_Presupuesto", "ui_GC_Presupuesto", function() {
-    PresupuestoUI("GC_Presupuesto_mod")
+    PresupuestoUI("GC_Presupuesto_mod", mostrar_auditoria = isTRUE(es_admin()))
   })
   
   CargarTabUnaVez("GC_Variables", "ui_GC_Variables", function() VariablesBonoUI("VariablesBono", exportacion_rv()$ultimo_periodo_pyg),
