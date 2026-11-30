@@ -85,7 +85,7 @@
   sumar <- function(v) if (anyNA(v)) NA_real_ else sum(v)
   normalizar <- function(d) {
     d$FecMes <- as.Date(d$FecMes)
-    d$LinNegCod <- ifelse(as.numeric(d$LinNegCod) == 20000, 21000, as.numeric(d$LinNegCod))
+    d$LinNegCod <- as.numeric(d$LinNegCod)
     for (k in setdiff(claves, c("FecMes", "LinNegCod"))) {
       if (!k %in% names(d)) d[[k]] <- NA_character_
       d[[k]] <- .crm_id_texto(d[[k]])

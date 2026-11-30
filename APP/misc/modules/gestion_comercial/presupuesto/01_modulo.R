@@ -712,7 +712,7 @@ Presupuesto <- function(id, dat, clientes_raw, filtros = NULL, margenes_pyg = NU
                     "La fuente PyG no contiene FecMes, LINNEG, SACOS70 y MARGEN."))
       fuente %>%
         transmute(FecMes = as.Date(FecMes),
-                  LinNegCod = ifelse(as.numeric(LINNEG) == 20000, 21000, as.numeric(LINNEG)),
+                  LinNegCod = as.numeric(LINNEG),
                   CLCliNit = .gc_columna(fuente, "CLIENTE", NA_real_),
                   CLPdcCod = .gc_columna(fuente, "PED_SISTEMA", NA_real_),
                   CLLotCod = .gc_columna(fuente, "LOTE", NA_real_),
@@ -760,7 +760,7 @@ Presupuesto <- function(id, dat, clientes_raw, filtros = NULL, margenes_pyg = NU
       datos <- .gc_filtrar_dimensiones(.resolver_datos(dat), f)
       datos %>%
         transmute(CliNitPpal = as.numeric(CliNitPpal),
-                  LinNegCod = if_else(LinNegCod == 20000, 21000, as.numeric(LinNegCod))) %>%
+                  LinNegCod = as.numeric(LinNegCod)) %>%
         distinct()
     })
 
@@ -782,7 +782,7 @@ Presupuesto <- function(id, dat, clientes_raw, filtros = NULL, margenes_pyg = NU
           FecProceso = as.POSIXct(FecProceso),
           CLCliNit = suppressWarnings(as.numeric(CLCliNit)),
           CliNitPpal = suppressWarnings(as.numeric(CliNitPpal)),
-          LinNegCod = ifelse(as.numeric(LinNegCod) == 20000, 21000, as.numeric(LinNegCod)),
+          LinNegCod = as.numeric(LinNegCod),
           SSPpto = suppressWarnings(as.numeric(SSPpto)),
           MNFCCPpto = suppressWarnings(as.numeric(MNFCCPpto)),
           LinNegocio = ifelse(LinNegCod == 10000, "CONVENCIONALES", "A LA MEDIDA"),
@@ -794,10 +794,10 @@ Presupuesto <- function(id, dat, clientes_raw, filtros = NULL, margenes_pyg = NU
         group_by(CLCliNit, LinNegCod) %>%
         filter(FecProceso == max(FecProceso, na.rm = TRUE)) %>%
         summarise(
-          SSPpto = if (all(is.na(SSPpto))) 0 else max(SSPpto, na.rm = TRUE),
-          MNFCCPpto = if (all(is.na(MNFCCPpto))) 0 else max(MNFCCPpto, na.rm = TRUE),
           ValoresSacos = n_distinct(SSPpto, na.rm = TRUE),
           ValoresMargen = n_distinct(MNFCCPpto, na.rm = TRUE),
+          SSPpto = if (all(is.na(SSPpto))) 0 else max(SSPpto, na.rm = TRUE),
+          MNFCCPpto = if (all(is.na(MNFCCPpto))) 0 else max(MNFCCPpto, na.rm = TRUE),
           CliNitPpal = dplyr::first(CliNitPpal),
           Segmento = dplyr::first(Segmento),
           Asesor = dplyr::first(Asesor),
@@ -849,7 +849,7 @@ Presupuesto <- function(id, dat, clientes_raw, filtros = NULL, margenes_pyg = NU
       datos <- datos %>%
         mutate(FecMes = as.Date(FecMes), FecFact = as.Date(FecFact),
                CliNitPpal = suppressWarnings(as.numeric(CliNitPpal)),
-               LinNegCod = ifelse(as.numeric(LinNegCod) == 20000, 21000, as.numeric(LinNegCod)),
+               LinNegCod = as.numeric(LinNegCod),
                SacosFact = suppressWarnings(as.numeric(SacosFact)),
                Margen = suppressWarnings(as.numeric(Margen)),
                CLLinNegNo = ifelse(LinNegCod == 10000, "CONVENCIONALES", "A LA MEDIDA")) %>%
@@ -1324,67 +1324,40 @@ Presupuesto <- function(id, dat, clientes_raw, filtros = NULL, margenes_pyg = NU
       req(isTRUE(getOption("crm.auditoria", FALSE)))
       list(clientes_presupuesto_r(), filtros_r())
     }, {
-      clientes <- if (shiny::is.reactive(clientes_raw)) clientes_raw() else clientes_raw
-      req(is.data.frame(clientes))
-      
-      crm_base <- clientes %>%
-        mutate(FecProceso = as.Date(FecProceso),
-               CLCliNit = suppressWarnings(as.numeric(CLCliNit)),
-               LinNegCod = ifelse(as.numeric(LinNegCod) == 20000, 21000, as.numeric(LinNegCod)),
-               SSPpto = suppressWarnings(as.numeric(SSPpto)),
-               MNFCCPpto = suppressWarnings(as.numeric(MNFCCPpto))) %>%
-        filter(!is.na(FecProceso), lubridate::year(FecProceso) == periodo_r(),
-               LinNegCod %in% c(10000, 21000), !is.na(CLCliNit)) %>%
-        group_by(CLCliNit, LinNegCod) %>%
-        filter(FecProceso == max(FecProceso, na.rm = TRUE)) %>%
-        summarise(Asesor = dplyr::first(Asesor),
-                  SSPpto = if (all(is.na(SSPpto))) 0 else max(SSPpto, na.rm = TRUE),
-                  MNFCCPpto = if (all(is.na(MNFCCPpto))) 0 else max(MNFCCPpto, na.rm = TRUE),
-                  ValoresSacos = dplyr::n_distinct(SSPpto, na.rm = TRUE),
-                  ValoresMargen = dplyr::n_distinct(MNFCCPpto, na.rm = TRUE),
-                  .groups = "drop")
-      
-      crm_industria <- crm_base %>%
-        filter(toupper(trimws(Asesor)) %in% unname(.admon_usuarios_choices()))
-      crm_modulo <- clientes_presupuesto_r()
-      
-      .resumen_auditoria <- function(df) {
-        df %>% group_by(LinNegCod) %>%
-          summarise(Cuentas = dplyr::n_distinct(CLCliNit),
-                    Sacos = sum(SSPpto, na.rm = TRUE),
-                    Margen = sum(MNFCCPpto, na.rm = TRUE), .groups = "drop")
+      base <- snapshot_presupuesto_r()
+      aplicado <- clientes_presupuesto_r()
+      f <- filtros_r()
+      permitidos <- unname(.admon_usuarios_choices())
+      filtros <- f %||% list(asesor = permitidos, segmento = unique(base$Segmento),
+                             linneg = c("CONVENCIONALES", "A LA MEDIDA"))
+      resumen <- base %>%
+        left_join(aplicado %>% transmute(CLCliNit, LinNegCod, Aplicado = TRUE),
+                  by = c("CLCliNit", "LinNegCod"), relationship = "one-to-one") %>%
+        mutate(Motivo = case_when(
+          Aplicado %in% TRUE ~ "Incluido",
+          Excluir %in% "SI" ~ "Excluido en CRMNALCLIENTE",
+          !Asesor %in% permitidos ~ "Asesor sin catálogo activo",
+          !Asesor %in% filtros$asesor ~ "Filtro de asesor",
+          !Segmento %in% filtros$segmento ~ "Filtro de segmento",
+          !LinNegocio %in% filtros$linneg ~ "Filtro de línea",
+          TRUE ~ "Filtro de categoría o producto"
+        )) %>%
+        group_by(LinNegCod, Asesor, Motivo) %>%
+        summarise(Cuentas = n(), Sacos = sum(SSPpto), Margen = sum(MNFCCPpto), .groups = "drop")
+      cat("\nPresupuesto anual CRMNALCLIENTE", periodo_r(), "por línea, asesor y motivo\n")
+      print(resumen, n = Inf)
+      if (periodo_r() == 2026L) {
+        referencia <- tibble::tibble(LinNegCod = c(10000, 21000),
+                                     SacosReferencia = c(69324.285714, 9996),
+                                     MargenReferencia = c(2048576000, 2219532000))
+        comparacion <- aplicado %>% group_by(LinNegCod) %>%
+          summarise(Sacos = sum(SSPpto), Margen = sum(MNFCCPpto), .groups = "drop") %>%
+          right_join(referencia, by = "LinNegCod") %>%
+          mutate(DifSacos = coalesce(Sacos, 0) - SacosReferencia,
+                 DifMargen = coalesce(Margen, 0) - MargenReferencia)
+        cat("\nMetas filtradas frente a la referencia anual 2026 del repositorio\n")
+        print(comparacion, n = Inf)
       }
-      
-      excluidos <- crm_industria %>%
-        anti_join(crm_modulo %>% distinct(CLCliNit, LinNegCod),
-                  by = c("CLCliNit", "LinNegCod")) %>%
-        filter(SSPpto != 0 | MNFCCPpto != 0) %>%
-        arrange(LinNegCod, desc(SSPpto))
-      
-      referencia <- tibble::tibble(LinNegCod = c(10000, 21000),
-                                   SacosExcel = c(69324.285714, 9996),
-                                   MargenExcel = c(2048576000, 2219532000))
-      conciliacion <- .resumen_auditoria(crm_modulo) %>%
-        right_join(referencia, by = "LinNegCod") %>%
-        mutate(DifSacos = Sacos - SacosExcel, DifMargen = Margen - MargenExcel)
-      
-      cat("\n========== AUDITORÍA PRESUPUESTO CRM ==========")
-      cat("\nFecha: ", format(Sys.time(), "%Y-%m-%d %H:%M:%S"), sep = "")
-      cat("\nFiltros aplicados:\n")
-      print(filtros_r())
-      cat("\nCRM completo (incluye otras unidades):\n")
-      print(.resumen_auditoria(crm_base), n = Inf)
-      cat("\nCRM Industria Nacional, sin filtros comerciales:\n")
-      print(.resumen_auditoria(crm_industria), n = Inf)
-      cat("\nCRM utilizado por Presupuesto.R:\n")
-      print(.resumen_auditoria(crm_modulo), n = Inf)
-      cat("\nComparación contra Excel (sin filtros restrictivos):\n")
-      print(conciliacion, n = Inf)
-      cat("\nCuentas con presupuesto descartadas por cruces o filtros:\n")
-      print(excluidos, n = Inf, width = Inf)
-      cat("\nContradicciones por NIT y línea en última fecha:\n")
-      print(crm_base %>% filter(ValoresSacos > 1L | ValoresMargen > 1L), n = Inf)
-      cat("\n================================================\n")
     }, ignoreInit = FALSE)
     
     # Conciliación explicable del mismo universo cerrado por claves originales ----
@@ -1412,7 +1385,7 @@ Presupuesto <- function(id, dat, clientes_raw, filtros = NULL, margenes_pyg = NU
     }, {
       datos_originales <- .resolver_datos(dat) %>%
         mutate(FecMes = as.Date(FecMes),
-               LinNegCod = ifelse(as.numeric(LinNegCod) == 20000, 21000, as.numeric(LinNegCod))) %>%
+               LinNegCod = as.numeric(LinNegCod)) %>%
         filter(lubridate::year(FecMes) == periodo_r(),
                !is.na(SacosFact) | !is.na(Margen))
       f <- filtros_r()
@@ -1540,9 +1513,9 @@ Presupuesto <- function(id, dat, clientes_raw, filtros = NULL, margenes_pyg = NU
         mutate(
           Fecha = factor(Fecha, levels = .MESES, ordered = TRUE),
           across(starts_with(c("Sacos70_", "MargenFCC_")), ~ .x),
-          !!cn$cumpl_sacos  := !!sym(cn$sacos_act)  / !!sym(cn$ppto_sacos),
+          !!cn$cumpl_sacos  := .division_segura(!!sym(cn$sacos_act) / !!sym(cn$ppto_sacos)),
           VarSS              = Variacion(!!sym(cn$sacos_ant),  !!sym(cn$sacos_act)),
-          !!cn$cumpl_margen := !!sym(cn$margen_act) / !!sym(cn$ppto_margen),
+          !!cn$cumpl_margen := .division_segura(!!sym(cn$margen_act) / !!sym(cn$ppto_margen)),
           VarMgn             = Variacion(!!sym(cn$margen_ant), !!sym(cn$margen_act))
         ) %>%
         arrange(Fecha) %>%
@@ -1623,12 +1596,26 @@ Presupuesto <- function(id, dat, clientes_raw, filtros = NULL, margenes_pyg = NU
           ), ~ NA_real_)
         ) %>%
         mutate(
-          Fecha = "TOTAL",
-          !!cn$cumpl_sacos  := !!sym(cn$sacos_act)  / !!sym(cn$ppto_sacos),
+          Fecha = "TOTAL ANUAL",
+          !!cn$cumpl_sacos  := .division_segura(!!sym(cn$sacos_act) / !!sym(cn$ppto_sacos)),
           VarSS              = Variacion(!!sym(cn$sacos_ant),  !!sym(cn$sacos_act)),
-          !!cn$cumpl_margen := !!sym(cn$margen_act) / !!sym(cn$ppto_margen),
+          !!cn$cumpl_margen := .division_segura(!!sym(cn$margen_act) / !!sym(cn$ppto_margen)),
           VarMgn             = Variacion(!!sym(cn$margen_ant), !!sym(cn$margen_act))
         )
+
+      # Mantener la meta de doce meses y mostrar el mismo acumulado que los indicadores.
+      if (!isTRUE(input$incluir_facturacion) && !isTRUE(input$incluir_estimados)) {
+        sacos <- kpi_sacos_r()
+        margen <- kpi_margen_r()
+        if (sacos$mes_actual > 0L) {
+          fila_total[[cn$acum_ppto_ss]] <- sacos$ppto
+          fila_total[[cn$acum_sacos_act]] <- sacos$ejec
+          fila_total[[cn$cumpl_ss_acum]] <- sacos$cumpl
+          fila_total[[cn$acum_ppto_ma]] <- margen$ppto
+          fila_total[[cn$acum_margen_act]] <- margen$ejec
+          fila_total[[cn$cumpl_mgn_acum]] <- margen$cumpl
+        }
+      }
 
       gt1 <- bind_rows(t1, fila_total) %>%
         .crm_tabla_vancouver(font_size = 11, row_padding = 5) %>%
@@ -1640,7 +1627,8 @@ Presupuesto <- function(id, dat, clientes_raw, filtros = NULL, margenes_pyg = NU
               if (isTRUE(input$incluir_estimados)) "PEDIDOS ESTIMADOS"), collapse = " + "),
             " — cierre financiero de indicadores: ",
             if (calendario_r()$mes_actual > 0L) .MESES[calendario_r()$mes_actual] else "SIN CIERRE",
-            " — período anterior: ", periodo_ant
+            " — período anterior: ", periodo_ant,
+            " — Total anual: meta de 12 meses. El acumulado cerrado usa el mismo corte de los indicadores."
           ))
         ) %>%
         tab_spanner(label = as.character(periodo_ant), columns = 2:5) %>%
@@ -1701,7 +1689,7 @@ Presupuesto <- function(id, dat, clientes_raw, filtros = NULL, margenes_pyg = NU
         sub_missing(columns = everything(), rows = everything(), missing_text = "") %>%
         tab_style(
           style     = cell_text(weight = "bold"),
-          locations = cells_body(rows = Fecha == "TOTAL")
+          locations = cells_body(rows = Fecha == "TOTAL ANUAL")
         ) %>%
         gt_pct_style_semaforo(!!sym(cn$cumpl_sacos))    %>%
         gt_var_style_local("VarSS") %>%

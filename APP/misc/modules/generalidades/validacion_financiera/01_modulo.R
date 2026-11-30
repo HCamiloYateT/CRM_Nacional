@@ -82,7 +82,7 @@ ValidacionFinanciera <- function(id, filtros, dat, fact, margenes_pyg, nit_ppal,
     .nombre_linea <- function(x) {
       dplyr::case_when(
         x == 10000 ~ "CONVENCIONALES",
-        x %in% c(20000, 21000) ~ "A LA MEDIDA",
+        x == 21000 ~ "A LA MEDIDA",
         TRUE ~ "SIN DATO"
       )
     }
@@ -495,8 +495,7 @@ ValidacionFinanciera <- function(id, filtros, dat, fact, margenes_pyg, nit_ppal,
     fact_base <- fact_raw %>%
       dplyr::transmute(
         CLLotCod = suppressWarnings(as.numeric(CLLotCod)),
-        LinNegCodFactura = dplyr::if_else(suppressWarnings(as.numeric(LinNegCod)) == 20000,
-          21000, suppressWarnings(as.numeric(LinNegCod))),
+        LinNegCodFactura = suppressWarnings(as.numeric(LinNegCod)),
         FecMesFact = dplyr::coalesce(
           as.Date(FecMesFact),
           lubridate::floor_date(as.Date(FecFact), "month")
@@ -523,8 +522,8 @@ ValidacionFinanciera <- function(id, filtros, dat, fact, margenes_pyg, nit_ppal,
         SacosPYG = suppressWarnings(as.numeric(SACOS70)),
         MargenPYG = suppressWarnings(as.numeric(MARGEN))
       ) %>%
+      dplyr::filter(LinNegCod %in% c(10000, 21000)) %>%
       dplyr::mutate(
-        LinNegCod = dplyr::if_else(LinNegCod == 20000, 21000, LinNegCod),
         LineaPYG = .nombre_linea(LinNegCod)
       )
     
@@ -540,12 +539,12 @@ ValidacionFinanciera <- function(id, filtros, dat, fact, margenes_pyg, nit_ppal,
     
     clientes_snap_base <- .resolver(clientes_snap) %>%
       dplyr::transmute(
-        LinNegCod = dplyr::if_else(suppressWarnings(as.numeric(LinNegCod)) == 20000,
-          21000, suppressWarnings(as.numeric(LinNegCod))),
+        LinNegCod = suppressWarnings(as.numeric(LinNegCod)),
         CliNitPpal = suppressWarnings(as.numeric(CliNitPpal)),
         SegmentoCRM = .normalizar_segmento(Segmento),
         AsesorCRM = as.character(Asesor)
       ) %>%
+      dplyr::filter(LinNegCod %in% c(10000, 21000)) %>%
       dplyr::distinct(LinNegCod, CliNitPpal, .keep_all = TRUE)
     
     n_cliente_base <- .resolver(n_cliente) %>%

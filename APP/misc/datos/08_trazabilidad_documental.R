@@ -103,7 +103,6 @@
   financiero <- pyg[c("CLLotCod", "LinNegCod")]
   financiero$CLLotCod <- numero(financiero$CLLotCod)
   financiero$LinNegCod <- numero(financiero$LinNegCod)
-  financiero$LinNegCod[financiero$LinNegCod == 20000] <- 21000
   financiero <- financiero %>%
     dplyr::filter(!is.na(CLLotCod), CLLotCod != 0, LinNegCod %in% c(10000, 21000)) %>%
     dplyr::group_by(CLLotCod) %>% dplyr::summarise(
@@ -117,9 +116,8 @@
     }
     codigo <- campo(c("CLLinNegCo", "LinNegCodOrigen"))
     codigo[codigo %in% 0] <- NA_real_
-    # La homologación solo perdió el origen de 20000/21000; 10000 sigue siendo inequívoco.
     if ("LinNegCod" %in% names(lotes)) {
-      codigo[is.na(codigo) & numero(lotes$LinNegCod) %in% 10000] <- 10000
+      codigo <- dplyr::coalesce(codigo, numero(lotes$LinNegCod))
     }
     original <- data.frame(CLLotCod = numero(lotes$CLLotCod), CodigoLineaOriginal = codigo,
       ProductoOriginal = campo(c("CLLinProCo", "LinProCod"))) %>%
@@ -128,7 +126,7 @@
         ProductoOriginal = unico(ProductoOriginal), .groups = "drop")
   }
   mapa <- dplyr::full_join(financiero, original, by = "CLLotCod", relationship = "one-to-one")
-  # Mismo catálogo de tipos de producto usado por el universo operativo anterior a la ampliación 20000.
+  # Tipos de producto convencionales del universo de Industria Nacional.
   tipos_industria <- c(90030, 90040, 40050, 40100, 90025, 40150, 40200, 40010, 90035, 40250)
   mapa$LineaSistemaAlcance <- ifelse(mapa$CodigoLineaOriginal %in% 21000, 21000,
     ifelse(mapa$CodigoLineaOriginal %in% 10000 & mapa$ProductoOriginal %in% tipos_industria, 10000, NA_real_))
@@ -136,17 +134,17 @@
   mapa$LinNegCodFinanciero[which(mapa$LineasPYG > 1L)] <- NA_real_
   mapa$ClaseAlcance <- dplyr::case_when(
     mapa$LineasPYG > 1L ~ "POR REVISAR",
+    mapa$CodigoLineaOriginal == 20000 ~ "FUERA DEL ALCANCE",
     mapa$LinNegCodFinanciero %in% c(10000, 21000) ~ "INCLUIDO",
-    mapa$CodigoLineaOriginal == 20000 ~ "POR REVISAR",
     mapa$CodigoLineaOriginal == 10000 &
       (is.na(mapa$ProductoOriginal) | mapa$ProductoOriginal == 0) ~ "POR REVISAR",
     !is.na(mapa$CodigoLineaOriginal) ~ "FUERA DEL ALCANCE",
     TRUE ~ "POR REVISAR")
   mapa$MotivoAlcance <- dplyr::case_when(
     mapa$LineasPYG > 1L ~ "El lote tiene varias líneas financieras; no se distribuye su factura arbitrariamente",
+    mapa$CodigoLineaOriginal == 20000 ~ "La línea original 20000 está fuera del alcance del CRM",
     mapa$LineaPYGAlcance %in% c(10000, 21000) ~ "Lote documentado en el PyG de Industria Nacional",
     mapa$LineaSistemaAlcance %in% c(10000, 21000) ~ "Lote del universo operativo original de Industria Nacional",
-    mapa$CodigoLineaOriginal == 20000 ~ "Código original 20000 sin evidencia de pertenencia al PyG comparado",
     mapa$CodigoLineaOriginal == 10000 &
       (is.na(mapa$ProductoOriginal) | mapa$ProductoOriginal == 0) ~
       "Falta el tipo de producto original para verificar el alcance comercial",
@@ -173,7 +171,7 @@
     dplyr::group_by(FecMes, LinNegCod) %>%
     dplyr::summarise(FacturacionAntes = sumar(Antes), FacturacionCorregida = sumar(SacosFact70),
       FilasDocumentales = dplyr::n(), TieneFactura = TRUE, .groups = "drop")
-  financiero <- pyg %>% dplyr::mutate(LinNegCod = ifelse(LinNegCod == 20000, 21000, LinNegCod)) %>%
+  financiero <- pyg %>%
     dplyr::filter(LinNegCod %in% c(10000, 21000)) %>% dplyr::group_by(FecMes, LinNegCod) %>%
     dplyr::summarise(SacosPYG = sumar(SacosPYG), TienePYG = TRUE, .groups = "drop")
   dplyr::full_join(fact, financiero, by = c("FecMes", "LinNegCod"), relationship = "one-to-one") %>%
@@ -196,7 +194,7 @@
     dplyr::group_by(FecMes, LinNegCod, CLLotCod) %>% dplyr::summarise(
       SacosFactura = sumar(SacosFact70), Facturas = paste(unique(Referencia), collapse = " | "),
       TieneFactura = TRUE, .groups = "drop")
-  financiero <- pyg %>% dplyr::mutate(LinNegCod = ifelse(LinNegCod == 20000, 21000, LinNegCod)) %>%
+  financiero <- pyg %>%
     dplyr::filter(LinNegCod %in% c(10000, 21000)) %>%
     dplyr::group_by(FecMes, LinNegCod, CLLotCod) %>%
     dplyr::summarise(SacosPYG = sumar(SacosPYG), TienePYG = TRUE, .groups = "drop")

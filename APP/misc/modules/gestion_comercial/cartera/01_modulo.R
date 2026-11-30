@@ -93,10 +93,9 @@ CarteraComercial <- function(id, historico, clientes, nit_mapa, filtros, es_admi
       x$Categoria <- x$Producto <- rep("SIN CLASIFICAR", nrow(x))
       if (!is.null(maestro) && all(c("LinNegCod", "LinProCod") %in% names(x))) {
         m <- maestro()
-        m$LinNegCod <- ifelse(m$LinNegCod == 20000, 21000, m$LinNegCod)
         meta <- m %>% dplyr::group_by(LinNegCod, LinProCod) %>% dplyr::summarise(
           Categoria = .gc_unico(Categoria), Producto = .gc_unico(Producto), .groups = "drop")
-        claves <- function(z) paste(ifelse(z$LinNegCod == 20000, 21000, z$LinNegCod), z$LinProCod)
+        claves <- function(z) paste(z$LinNegCod, z$LinProCod)
         i <- match(claves(x), claves(meta))
         for (campo in c("Categoria", "Producto")) {
           x[[campo]] <- dplyr::coalesce(as.character(meta[[campo]][i]), "SIN CLASIFICAR")

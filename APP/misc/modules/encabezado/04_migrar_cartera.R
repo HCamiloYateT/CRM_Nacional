@@ -42,7 +42,7 @@ MigrarCartera <- function(id, usr, es_admin, clientes_raw,
                       LinNegCod = as.character(LinNegCod),
                       CodigoAsesor = .admon_asesor_codigo(Asesor, .admon_usuarios_filas())) %>%
         dplyr::filter(!is.na(CLCliNit), nzchar(CLCliNit),
-                      LinNegCod %in% c("10000", "20000", "21000"), !is.na(FecProceso)) %>%
+                      LinNegCod %in% c("10000", "21000"), !is.na(FecProceso)) %>%
         dplyr::group_by(CLCliNit, LinNegCod) %>%
         dplyr::arrange(dplyr::desc(FecProceso), .by_group = TRUE) %>%
         dplyr::slice_head(n = 1L) %>%
