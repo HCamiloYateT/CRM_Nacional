@@ -131,7 +131,7 @@ IndFormulario <- function(id, identidad, dat, usr, ncliente,
     
     guardar_registro <- function(payload, mensaje) {
       if (!is.na(payload$Asesor[[1]]) && nzchar(trimws(as.character(payload$Asesor[[1]])))) {
-        .admon_usuario_exigir_activo(payload$Asesor)
+        payload$Asesor <- .admon_asesor_nombre_crm(payload$Asesor)
       }
       payload$FecProceso <- Sys.time()
       payload$Usr <- as.character(usr())
@@ -270,6 +270,7 @@ IndFormulario <- function(id, identidad, dat, usr, ncliente,
       req(!is.null(id_val))
       d <- dat()
       asesor_val <- if (nrow(crm) > 0) crm$Asesor[1] %||% "" else d$Asesor[1] %||% ""
+      asesor_val <- .admon_asesor_codigo(asesor_val, .admon_usuarios_filas())
       seg_val <- if (nrow(crm) > 0) crm$Segmento[1] %||% "" else d$Segmento[1] %||% ""
       exc_val <- if (nrow(crm) > 0) crm$Excluir[1] %||% "NO" else "NO"
       meses_val <- if (nrow(crm) > 0) crm$NumMesesRecuperar[1] %||% 3L else 3L
