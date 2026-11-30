@@ -243,7 +243,7 @@ server <- function(input, output, session) {
   
   # Outputs ----
   ## Contolbar ----
-  Cotizacion(id = "Cotizador", usuario = usuario, dat = data_c)
+  Cotizacion(id = "Cotizador", usuario = usuario, dat = maestro_base_comercial)
   notas_creadas <- CrearNotas(id = "CrearNota", usuario = usuario)
   notas_modal <- CrearNotas(id = "CrearNotaModal", usuario = usuario, abrir = reactive(input[["Tareas-crear"]]))
   CrearContacto("AccionCrear", usuario)
