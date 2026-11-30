@@ -1,7 +1,7 @@
 # Fuentes y alcance de la evolución ----
 .ev_linea <- function(codigo) {
   ifelse(as.character(codigo) == "10000", "Coproductos",
-    ifelse(as.character(codigo) %in% c("20000", "21000"), "A la medida", "Otra línea"))
+    ifelse(as.character(codigo) %in% "21000", "A la medida", "Otra línea"))
 }
 .ev_id <- function(x) {
   if (!is.numeric(x)) return(as.character(x))

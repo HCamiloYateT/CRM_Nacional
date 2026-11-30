@@ -39,13 +39,12 @@ sys.source("APP/misc/datos/06_integridad_operativa.R", envir = environment())
                    CLMCCod AS MCCod, CLMCNom, CLMrcCod AS MrcCod, CLMrcNom
              FROM  EXPCUALO
              WHERE CiaCod = 10
-               AND (CLLinNegCo IN (20000, 21000) OR
+               AND (CLLinNegCo = 21000 OR
                         (CLLinNegCo = 10000
                            AND CLLinProCo IN (90030, 90040, 40050, 40100, 90025, 40150, 40200, 40010, 90035, 40250)
                         )
                     )
                AND  CLCliNit <> 32
-               AND  CLLinNegCo IN (10000, 20000, 21000)
                AND  CLLotCan > 0")
 }
 .lotes_activos_sql <- function(anho_corte) {
@@ -66,13 +65,12 @@ sys.source("APP/misc/datos/06_integridad_operativa.R", envir = environment())
               CLMCCod AS MCCod, CLMCNom, CLMrcCod AS MrcCod, CLMrcNom
        FROM   EXPCUALO
        WHERE  CiaCod = 10
-         AND  (CLLinNegCo IN (20000, 21000) OR
+         AND  (CLLinNegCo = 21000 OR
                         (CLLinNegCo = 10000
                            AND CLLinProCo IN (90030, 90040, 40050, 40100, 90025, 40150, 40200, 40010, 90035, 40250)
                         )
               )
          AND  CLCliNit <> 32
-         AND  CLLinNegCo IN (10000, 20000, 21000)
          AND  CLLotCan > 0
          AND  YEAR(CONVERT(date, CLLotFec, 23)) >= %d",
       anho_corte
@@ -84,10 +82,9 @@ sys.source("APP/misc/datos/06_integridad_operativa.R", envir = environment())
     message("Sin cache de lotes: ejecutando carga completa...")
     return(.lotes_full_sql())
   }
-  if (!identical(attr(datos_previos, "crm_lineas_operativas"), c(10000, 20000, 21000))) {
-    message("Actualizando cobertura del caché para incluir la línea original 20000...")
-    completos <- .lotes_full_sql()
-    return(bind_rows(datos_previos %>% anti_join(completos, by = "CLLotCod"), completos))
+  if (!identical(attr(datos_previos, "crm_lineas_operativas"), c(10000, 21000))) {
+    message("Reconstruyendo el caché de lotes con las líneas 10000 y 21000...")
+    return(.lotes_full_sql())
   }
   anho_corte    <- lubridate::year(Sys.Date()) - 1L
   lotes_activos <- .lotes_activos_sql(anho_corte)
@@ -854,8 +851,7 @@ margenes_pyg <- racafeBD::CargarDatos("CRMNALMARLOT") %>%
   mutate(
     FECFACTURA = as.Date(FECFACTURA),
     FecMes = floor_date(FECFACTURA, unit = "month"),
-    LINNEG = .convertir_numero_margen(LINNEG),
-    LINNEG = if_else(LINNEG == 20000, 21000, LINNEG)
+    LINNEG = .convertir_numero_margen(LINNEG)
   ) %>%
   filter(
     !is.na(FECFACTURA),
@@ -913,7 +909,6 @@ personas <- racafeBD::CargarDatos("CRMNALCLIENTE") %>%
     FecProceso = as.POSIXct(FecProceso),
     FecMes = .fecha_mes_estado(FecProceso),
     LinNegCod = as.numeric(LinNegCod),
-    LinNegCod = if_else(LinNegCod == 20000, 21000, LinNegCod),
     CLCliNit = as.numeric(CLCliNit),
     CliNitPpal = as.numeric(CliNitPpal)
   ) %>%
@@ -1041,7 +1036,7 @@ ped <- racafeBD::ConsultaSistema(
            WHERE pd.CiaCod = 10
              AND pd.CliNit <> 32
              AND pd.PdcVtaNal = 1
-             AND p1.LinNegCod IN (10000, 20000, 21000)")
+             AND p1.LinNegCod IN (10000, 21000)")
 ) %>%
   mutate(
     PdcFecCre = as.Date(PdcFecCre),
@@ -1052,11 +1047,12 @@ ped <- racafeBD::ConsultaSistema(
     PdcCod = as.numeric(PdcCod),
     PdcLin = as.numeric(PdcLin),
     CLCliNit = as.numeric(CLCliNit),
-    LinNegCod = if_else(as.numeric(LinNegCod) == 20000, 21000, as.numeric(LinNegCod)),
+    LinNegCod = as.numeric(LinNegCod),
     LinProCod = as.numeric(LinProCod),
     PdcCan = as.numeric(PdcCan),
     UMeFac = as.numeric(UMeFac),
     PdcEst = trimws(as.character(PdcEst)),
+    Usuario = toupper(trimws(as.character(Usuario))),
     SacosPedido = if_else(is.finite(PdcCan) & is.finite(UMeFac) & UMeFac > 0, PdcCan * UMeFac / 70, NA_real_)
   )
 
@@ -1101,15 +1097,17 @@ lotes_raw <- .cargar_lotes_incremental(
     CLPdcCod = as.numeric(CLPdcCod),
     CLPdcLin = as.numeric(CLPdcLin),
     CLCliNit = as.numeric(CLCliNit),
-    LinNegCod = if_else(as.numeric(LinNegCod) == 20000, 21000, as.numeric(LinNegCod)),
-    CLLinNegCo = LinNegCod,
+    LinNegCod = as.numeric(LinNegCod),
     LinProCod = as.numeric(LinProCod)
   ) %>%
   filter(LinNegCod %in% c(10000, 21000))
 
 # Facturacion: query completa garantiza un registro por lote (no particionar)
 # La misma consulta completa abastece saldos de vida del lote y el periodo financiero.
-fact_operativa_mensual <- .cargar_fact(fecha_desde = as.Date("1900-01-01"))
+lotes_facturables <- union(lotes_raw$CLLotCod, .convertir_numero_margen(margenes_pyg$LOTE))
+lotes_facturables <- lotes_facturables[!is.na(lotes_facturables) & lotes_facturables != 0]
+fact_operativa_mensual <- .cargar_fact(fecha_desde = as.Date("1900-01-01")) %>%
+  filter(CLLotCod %in% lotes_facturables)
 fact_operativa_lote <- fact_operativa_mensual %>%
   group_by(CLLotCod) %>%
   summarise(FacturadosOperativos70 = sum(SacosFact, na.rm = TRUE), .groups = "drop")
@@ -1212,7 +1210,7 @@ data_pyg <- margenes_pyg %>%
     LinNegCod = .convertir_numero_margen(LINNEG),
     CLLinNegNo = dplyr::case_when(
       .convertir_numero_margen(LINNEG) == 10000 ~ "CONVENCIONALES",
-      .convertir_numero_margen(LINNEG) %in% c(20000, 21000) ~ "A LA MEDIDA",
+      .convertir_numero_margen(LINNEG) == 21000 ~ "A LA MEDIDA",
       TRUE ~ NA_character_
     ),
     LinProCod = .convertir_numero_margen(TIP_PRD),
@@ -1231,7 +1229,6 @@ data_pyg <- margenes_pyg %>%
   ) %>%
   mutate(
     CLLotCod = ifelse(is.na(CLLotCod) | CLLotCod == 0, NA_real_, CLLotCod),
-    LinNegCod = ifelse(LinNegCod == 20000L, 21000L, LinNegCod),
     FechaEmbarque = coalesce(FechaEmbarque, FecMes)
   )
 
@@ -1315,13 +1312,11 @@ base_operativa <- pedido_mapa %>%
     LinProCod = coalesce(LinProCodPedido, LinProCod),
     PdcRefCli = coalesce(PdcRefCli, CLPdcCntCl),
     CLLinNegNo = case_when(
-      CLLinNegNo == "DIFERENCIADOS" ~ "A LA MEDIDA",
+      LinNegCod == 21000 ~ "A LA MEDIDA",
       !is.na(CLLinNegNo) ~ CLLinNegNo,
       LinNegCod == 10000 ~ "CONVENCIONALES",
-      LinNegCod %in% c(20000, 21000) ~ "A LA MEDIDA",
       TRUE ~ NA_character_
     ),
-    LinNegCod = ifelse(LinNegCod == 20000L, 21000L, LinNegCod),
     FechaEmbarque = coalesce(
       suppressWarnings(as.Date(paste0(Periodo, "01"), "%Y%m%d")),
       PdcFecEst
@@ -1701,8 +1696,7 @@ data <- bind_rows(
     Margen = ifelse(FecMes > ultimo_periodo_pyg & !is.na(SacosFact) & !is.na(MarSaco), SacosFact * MarSaco, Margen),
     across(contains("Fec"), ~ if_else(as.Date(.) == as.Date("1753-01-01"), as.Date(NA), as.Date(.))),
     CliNitPpal = ifelse(is.na(CliNitPpal), CLCliNit, CliNitPpal),
-    CLLinNegNo = ifelse(CLLinNegNo == "DIFERENCIADOS", "A LA MEDIDA", CLLinNegNo),
-    LinNegCod = ifelse(LinNegCod == 20000L, 21000L, LinNegCod)
+    CLLinNegNo = ifelse(LinNegCod == 21000, "A LA MEDIDA", CLLinNegNo)
   ) %>%
   select(
     FecMes,
@@ -1783,7 +1777,7 @@ if (nrow(data) != filas_financieras + filas_operativas) {
 fuente_cerrada <- margenes_pyg %>%
   transmute(
     FecMes,
-    LinNegCod = ifelse(.convertir_numero_margen(LINNEG) == 20000, 21000, .convertir_numero_margen(LINNEG)),
+    LinNegCod = .convertir_numero_margen(LINNEG),
     SacosFact = .convertir_numero_margen(SACOS70),
     Margen = .convertir_numero_margen(MARGEN)
   ) %>%
@@ -2028,8 +2022,7 @@ segmentos_raw <- racafeBD::CargarDatos("CRMNALSEGR") %>%
     FecProceso = as.Date(FecProceso),
     FecMes = .fecha_mes_estado(FecProceso),
     CliNitPpal = as.numeric(CliNitPpal),
-    LinNegCod = as.numeric(LinNegCod),
-    LinNegCod = if_else(LinNegCod == 20000, 21000, LinNegCod)
+    LinNegCod = as.numeric(LinNegCod)
   ) %>%
   filter(LinNegCod %in% c(10000, 21000))
 
@@ -2519,7 +2512,7 @@ if (!dir.exists(dirname(ruta_lotes_cache))) {
   dir.create(dirname(ruta_lotes_cache), recursive = TRUE)
 }
 
-attr(lotes_raw, "crm_lineas_operativas") <- c(10000, 20000, 21000)
+attr(lotes_raw, "crm_lineas_operativas") <- c(10000, 21000)
 saveRDS(lotes_raw, ruta_lotes_cache)
 
 # EXPORTACION MAESTRA ----
@@ -2685,10 +2678,9 @@ contexto_pedidos <- ped %>%
   transmute(CLPdcCod = PdcCod, CLPdcLin = PdcLin, CLCliNit, LinNegCod, LinProCod,
     MCCod = NombreComercialPedidoCod, MrcCod = MarcaPedidoCod,
     CLLinNegNo = case_when(LinNegCod == 10000 ~ "CONVENCIONALES",
-      LinNegCod %in% c(20000, 21000) ~ "A LA MEDIDA", TRUE ~ NA_character_)) %>%
+      LinNegCod == 21000 ~ "A LA MEDIDA", TRUE ~ NA_character_)) %>%
   left_join(nit_ppal, by = c("CLCliNit" = "PerCod"), relationship = "many-to-one") %>%
-  mutate(CliNitPpal = coalesce(CliNitPpal, CLCliNit),
-    LinNegCod = if_else(LinNegCod == 20000, 21000, LinNegCod)) %>%
+  mutate(CliNitPpal = coalesce(CliNitPpal, CLCliNit)) %>%
   left_join(clientes_actual %>% select(CliNitPpal, LinNegCod, Asesor, Segmento, SSPpto, MNFCCPpto,
     NumMesesRecuperar, Excluir), by = c("CliNitPpal", "LinNegCod"), relationship = "many-to-one") %>%
   left_join(n_cliente %>% select(PerCod, PerRazSoc), by = c("CliNitPpal" = "PerCod"),
@@ -2858,10 +2850,7 @@ control_maestro <- crm_maestro %>%
             .groups = "drop")
 
 control_pyg <- margenes_pyg %>%
-  group_by(FecMes, LinNegCod = if_else(
-    .convertir_numero_margen(LINNEG) == 20000, 21000,
-    .convertir_numero_margen(LINNEG)
-  )) %>%
+  group_by(FecMes, LinNegCod = LINNEG) %>%
   summarise(Sacos = sum(.convertir_numero_margen(SACOS70), na.rm = TRUE),
             Margen = sum(.convertir_numero_margen(MARGEN), na.rm = TRUE),
             .groups = "drop")

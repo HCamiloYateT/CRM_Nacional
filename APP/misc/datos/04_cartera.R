@@ -23,7 +23,7 @@
     } else as.Date(NA), .groups = "drop")
   x <- .car_union_maestra(x, fechas, c("PerCod", "Factura"))
   x <- x %>% dplyr::mutate(Negocio = dplyr::case_when(LinNegCod == 10000 ~ "COPRODUCTO",
-    LinNegCod %in% c(20000, 21000) ~ "A LA MEDIDA", TRUE ~ "OTRO"),
+    LinNegCod == 21000 ~ "A LA MEDIDA", TRUE ~ "OTRO"),
     ValorCOP = dplyr::case_when(TCESgl == "USD" & TCETrm > 0 ~ TCETot * TCETrm,
       TCESgl == "COP" ~ TCETot, TRUE ~ NA_real_),
     SaldoCOP = dplyr::case_when(TCESgl == "USD" & TCETrm > 0 ~ TCESal * TCETrm,
@@ -53,7 +53,7 @@
   cartera <- consultar(paste("SELECT TCEFch, TCEFctNum AS Factura, TCETipCar, PerCod, ForPagCod,",
     "TCETot, TCESal, TCEFchVto, TCEDiaVen, TCEDiaXVen, TCEObsVen, TCEPdcCntC, TCEPdcRef, TCEPdcLin,",
     "LinNegCod, LinProCod, TCETrm, TCESac, TCEEst, TCECupMda, TCESgl",
-    "FROM TESHCARE WHERE CiaCod = 10 AND TCETip = 'CN' AND LinNegCod IN (10000, 20000, 21000)"))
+    "FROM TESHCARE WHERE CiaCod = 10 AND TCETip = 'CN' AND LinNegCod IN (10000, 21000)"))
   facturas <- consultar(paste("SELECT FcnPdcRef AS PdcCod, FcnNum AS Factura, FcnPrf, FctFPagCod AS ForPagCod,",
     "FcnSac AS Sacos, FcnFec, FcnVal, FcnSal, FctNit AS PerCod, FcnEtd FROM FCTFACNA",
     "WHERE CiaCod = 10 AND FcnEtd = 'C' AND FcnFec >= '2018-01-01' AND FcnSac <> 0 AND FcnPdcRef <> 0"))

@@ -36,9 +36,8 @@
   x$Principal <- dplyr::coalesce(x$Principal, x$NIT)
   x$Homologado <- x$Principal %in% .car_id(clientes$CliNitPpal)
   if ("LinNegCod" %in% names(x)) {
-    linea_cli <- ifelse(clientes$LinNegCod == 20000, 21000, clientes$LinNegCod)
-    linea_car <- ifelse(x$LinNegCod == 20000, 21000, x$LinNegCod)
-    x$Homologado <- x$Homologado & paste(x$Principal, linea_car) %in% paste(.car_id(clientes$CliNitPpal), linea_cli)
+    claves <- paste(.car_id(clientes$CliNitPpal), clientes$LinNegCod)
+    x$Homologado <- x$Homologado & x$LinNegCod %in% c(10000, 21000) & paste(x$Principal, x$LinNegCod) %in% claves
   }
   # El rol nunca amplía este universo: clientes ya contiene el alcance autorizado y sus filtros.
   x[x$Homologado & !is.na(x$NIT), , drop = FALSE]
@@ -200,13 +199,11 @@
     dplyr::group_by(Corte, Documento) %>%
     dplyr::summarise(SaldoObservado = .com_suma(SaldoObservado), .groups = "drop")
   b$LinNegCod <- as.character(.gc_columna(b, "LinNegCod"))
-  b$LinNegCod[b$LinNegCod == "20000"] <- "21000"
   lineas <- b %>% dplyr::group_by(Documento) %>%
     dplyr::summarise(LineaObservada = .gc_unico(LinNegCod), .groups = "drop")
   f <- dplyr::left_join(f, lineas, by = "Documento", relationship = "one-to-one")
   f$LinNegCod <- dplyr::coalesce(as.character(.gc_columna(f, "LinNegCod")), as.character(f$LineaObservada))
-  f$LinNegCod[f$LinNegCod == "20000"] <- "21000"
-  f$Linea <- dplyr::recode(f$LinNegCod, `10000` = "COPRODUCTOS", `20000` = "A LA MEDIDA",
+  f$Linea <- dplyr::recode(f$LinNegCod, `10000` = "COPRODUCTOS",
     `21000` = "A LA MEDIDA", .default = "LÍNEA NO UNÍVOCA")
   f$Principal <- .gc_columna(f, c("Principal", "CliNitPpal", "NIT"))
   f$UnidadComercial <- paste(f$Principal, f$Linea, sep = " · ")

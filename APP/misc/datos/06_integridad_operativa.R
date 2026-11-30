@@ -112,8 +112,7 @@
   for (campo in fecha) fecha_efectiva <- dplyr::coalesce(fecha_efectiva, as.Date(x[[campo]]))
   d <- data.frame(NITSegmento = .crm_id_texto(x$CLIENTE), LinNegCod = as.character(x$LINNEG),
     FechaSegmento = fecha_efectiva, SegmentoVigente = as.character(x$SEGMENTACION_CLIENTE))
-  d$LinNegCod[d$LinNegCod == "20000"] <- "21000"
-  d %>% dplyr::filter(!is.na(NITSegmento), !is.na(FechaSegmento)) %>%
+  d %>% dplyr::filter(LinNegCod %in% c("10000", "21000"), !is.na(NITSegmento), !is.na(FechaSegmento)) %>%
     dplyr::group_by(NITSegmento, LinNegCod) %>% dplyr::filter(FechaSegmento == max(FechaSegmento)) %>%
     dplyr::summarise(FechaSegmento = max(FechaSegmento),
       SegmentoAmbiguo = dplyr::n_distinct(SegmentoVigente, na.rm = TRUE) > 1L,

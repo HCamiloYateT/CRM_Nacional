@@ -134,7 +134,6 @@
   claves <- c("CliNitPpal", "LinNegCod", "FecProceso")
   if (all(claves %in% names(clientes))) {
     linea <- as.character(clientes$LinNegCod)
-    linea[linea %in% "20000"] <- "21000"
     nit <- .crm_id_texto(clientes$CliNitPpal)
     fecha <- as.POSIXct(clientes$FecProceso)
     validas <- which(!is.na(nit) & linea %in% c("10000", "21000") & !is.na(fecha))
@@ -313,6 +312,8 @@
 .crm_adaptar_maestro <- function(maestro, homologaciones) {
   .crm_validar_maestro(maestro, homologaciones)
   h <- homologaciones
+  maestro <- maestro[maestro$LinNegCod %in% c(10000, 21000), , drop = FALSE]
+  maestro$Usuario <- toupper(trimws(as.character(maestro$Usuario)))
   datos <- new.env(parent = emptyenv())
   datos$crm_maestro <- maestro
   datos$homologaciones <- h

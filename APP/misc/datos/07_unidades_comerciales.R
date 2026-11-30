@@ -11,7 +11,7 @@
   claves <- c("CliNitPpal", "LinNegCod")
   normalizar <- function(d) {
     for (c in claves) d[[c]] <- .crm_id_texto(.gc_columna(d, c))
-    d$LinNegCod[d$LinNegCod == "20000"] <- "21000"
+    d <- d[d$LinNegCod %in% c("10000", "21000"), , drop = FALSE]
     d
   }
   h <- normalizar(hechos); c <- normalizar(clientes); e <- normalizar(estados)
@@ -84,7 +84,7 @@
   x <- hechos[hechos$EstadoFinanciero %in% c("CERRADO", "FACTURADO_ABIERTO") &
     !is.na(hechos$FecFact) & hechos$FecFact <= hasta, , drop = FALSE]
   for (k in claves) x[[k]] <- .crm_id_texto(x[[k]])
-  x$LinNegCod[x$LinNegCod == "20000"] <- "21000"
+  x <- x[x$LinNegCod %in% c("10000", "21000"), , drop = FALSE]
   mes <- as.Date(format(hasta, "%Y-%m-01"))
   totales <- x %>% dplyr::group_by(dplyr::across(dplyr::all_of(claves))) %>%
     dplyr::summarise(SacosMes = .com_suma(SacosFact[FecFact >= mes]),
@@ -96,7 +96,7 @@
     fin <- min(cierre_presupuesto, as.Date(sprintf("%04d-12-31", anho)))
     meta <- .com_clientes(clientes, fin, anual = TRUE)
     for (k in claves) meta[[k]] <- .crm_id_texto(meta[[k]])
-    meta$LinNegCod[meta$LinNegCod == "20000"] <- "21000"
+    meta <- meta[meta$LinNegCod %in% c("10000", "21000"), , drop = FALSE]
     meses <- if (inicio > fin) 0L else as.integer(format(fin, "%m")) - as.integer(format(inicio, "%m")) + 1L
     meta %>% dplyr::group_by(dplyr::across(dplyr::all_of(claves))) %>%
       dplyr::summarise(PresupuestoSacos = .com_suma(SSPpto) * meses / 12,

@@ -712,7 +712,7 @@ Presupuesto <- function(id, dat, clientes_raw, filtros = NULL, margenes_pyg = NU
                     "La fuente PyG no contiene FecMes, LINNEG, SACOS70 y MARGEN."))
       fuente %>%
         transmute(FecMes = as.Date(FecMes),
-                  LinNegCod = ifelse(as.numeric(LINNEG) == 20000, 21000, as.numeric(LINNEG)),
+                  LinNegCod = as.numeric(LINNEG),
                   CLCliNit = .gc_columna(fuente, "CLIENTE", NA_real_),
                   CLPdcCod = .gc_columna(fuente, "PED_SISTEMA", NA_real_),
                   CLLotCod = .gc_columna(fuente, "LOTE", NA_real_),
@@ -760,7 +760,7 @@ Presupuesto <- function(id, dat, clientes_raw, filtros = NULL, margenes_pyg = NU
       datos <- .gc_filtrar_dimensiones(.resolver_datos(dat), f)
       datos %>%
         transmute(CliNitPpal = as.numeric(CliNitPpal),
-                  LinNegCod = if_else(LinNegCod == 20000, 21000, as.numeric(LinNegCod))) %>%
+                  LinNegCod = as.numeric(LinNegCod)) %>%
         distinct()
     })
 
@@ -782,7 +782,7 @@ Presupuesto <- function(id, dat, clientes_raw, filtros = NULL, margenes_pyg = NU
           FecProceso = as.POSIXct(FecProceso),
           CLCliNit = suppressWarnings(as.numeric(CLCliNit)),
           CliNitPpal = suppressWarnings(as.numeric(CliNitPpal)),
-          LinNegCod = ifelse(as.numeric(LinNegCod) == 20000, 21000, as.numeric(LinNegCod)),
+          LinNegCod = as.numeric(LinNegCod),
           SSPpto = suppressWarnings(as.numeric(SSPpto)),
           MNFCCPpto = suppressWarnings(as.numeric(MNFCCPpto)),
           LinNegocio = ifelse(LinNegCod == 10000, "CONVENCIONALES", "A LA MEDIDA"),
@@ -849,7 +849,7 @@ Presupuesto <- function(id, dat, clientes_raw, filtros = NULL, margenes_pyg = NU
       datos <- datos %>%
         mutate(FecMes = as.Date(FecMes), FecFact = as.Date(FecFact),
                CliNitPpal = suppressWarnings(as.numeric(CliNitPpal)),
-               LinNegCod = ifelse(as.numeric(LinNegCod) == 20000, 21000, as.numeric(LinNegCod)),
+               LinNegCod = as.numeric(LinNegCod),
                SacosFact = suppressWarnings(as.numeric(SacosFact)),
                Margen = suppressWarnings(as.numeric(Margen)),
                CLLinNegNo = ifelse(LinNegCod == 10000, "CONVENCIONALES", "A LA MEDIDA")) %>%
@@ -1330,7 +1330,7 @@ Presupuesto <- function(id, dat, clientes_raw, filtros = NULL, margenes_pyg = NU
       crm_base <- clientes %>%
         mutate(FecProceso = as.Date(FecProceso),
                CLCliNit = suppressWarnings(as.numeric(CLCliNit)),
-               LinNegCod = ifelse(as.numeric(LinNegCod) == 20000, 21000, as.numeric(LinNegCod)),
+               LinNegCod = as.numeric(LinNegCod),
                SSPpto = suppressWarnings(as.numeric(SSPpto)),
                MNFCCPpto = suppressWarnings(as.numeric(MNFCCPpto))) %>%
         filter(!is.na(FecProceso), lubridate::year(FecProceso) == periodo_r(),
@@ -1412,7 +1412,7 @@ Presupuesto <- function(id, dat, clientes_raw, filtros = NULL, margenes_pyg = NU
     }, {
       datos_originales <- .resolver_datos(dat) %>%
         mutate(FecMes = as.Date(FecMes),
-               LinNegCod = ifelse(as.numeric(LinNegCod) == 20000, 21000, as.numeric(LinNegCod))) %>%
+               LinNegCod = as.numeric(LinNegCod)) %>%
         filter(lubridate::year(FecMes) == periodo_r(),
                !is.na(SacosFact) | !is.na(Margen))
       f <- filtros_r()
