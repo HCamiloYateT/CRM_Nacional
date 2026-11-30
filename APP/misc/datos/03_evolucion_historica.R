@@ -31,7 +31,7 @@
     tipo <- toupper(trimws(as.character(x$TIP)))
     valido <- !is.na(fecha) & fecha >= as.Date("2016-01-01") & fecha < as.Date("2024-01-01") &
       !is.na(x$CLIENTE) & tipo %in% c("NAL", "ARENALES", "TRILLADORAS") &
-      x[["LIN.NEG"]] %in% c(10000, 21000, 20000)
+      x[["LIN.NEG"]] %in% c(10000, 21000)
     fuente <- basename(archivos[[i]])
     # El archivo dedicado a 2023 prevalece sobre los registros 2023 del libro antiguo.
     data.frame(CLCliNit = as.character(x$CLIENTE[valido]),

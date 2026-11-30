@@ -388,7 +388,7 @@ HeaderTareasServer <- function(session, usuario, notas = NULL, actualizaciones =
   x$CLCliNit <- .crm_id_texto(.gc_columna(x, "CLCliNit"))
   x$CliNitPpal <- .crm_id_texto(.gc_columna(x, "CliNitPpal"))
   x$LinNegCod <- .crm_id_texto(.gc_columna(x, "LinNegCod"))
-  x$LinNegCod[x$LinNegCod == "20000"] <- "21000"
+  x <- x[x$LinNegCod %in% c("10000", "21000"), , drop = FALSE]
   creacion <- as.Date(.gc_columna(x, c("FechaCreacionPedido", "PdcFecCre"), as.Date(NA)))
   pedido <- .crm_id_texto(.gc_columna(x, "CLPdcCod"))
   elegible <- !is.na(pedido) & pedido != "0" & !is.na(creacion) & creacion >= as.Date("2025-01-01")
@@ -428,7 +428,7 @@ HeaderClientesServer <- function(data_c, datos_rv, clientes_raw, usuario,
     registrados <- clientes_raw() %>%
       dplyr::transmute(
         CLCliNit = .crm_id_texto(CLCliNit),
-        LinNegCod = .crm_id_texto(ifelse(as.character(LinNegCod) == "20000", 21000, LinNegCod))
+        LinNegCod = .crm_id_texto(LinNegCod)
       ) %>%
       dplyr::distinct()
     
