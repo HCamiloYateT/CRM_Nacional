@@ -26,7 +26,7 @@ IndFormularioUI <- function(id, open = FALSE) {
       ),
       racafeForms::racafeFormGroup(title = "Clasificación comercial", divider = FALSE,
         racafeForms::racafeFormRow(
-          .crm_select("frm_Asesor", "Asesor", choices = catalogos$personas, ns = ns),
+          .crm_select("frm_Asesor", "Asesor", choices = catalogos$personas, required = TRUE, ns = ns),
           .crm_select("frm_Segmento", "Segmento", choices = catalogos$segmento, ns = ns)
         ),
         racafeForms::racafeFormRow(
@@ -130,6 +130,9 @@ IndFormulario <- function(id, identidad, dat, usr, ncliente,
     }
     
     guardar_registro <- function(payload, mensaje) {
+      if (!is.na(payload$Asesor[[1]]) && nzchar(trimws(as.character(payload$Asesor[[1]])))) {
+        .admon_usuario_exigir_activo(payload$Asesor)
+      }
       payload$FecProceso <- Sys.time()
       payload$Usr <- as.character(usr())
       racafeBD::AgregarDatos(payload, "CRMNALCLIENTE")
@@ -327,6 +330,14 @@ IndFormulario <- function(id, identidad, dat, usr, ncliente,
       payload <- construir_payload()
       payload$Segmento <- limpiar_seleccion(input$frm_Segmento)
       payload$Asesor <- limpiar_seleccion(input$frm_Asesor)
+      asesor_valido <- tryCatch({
+        .admon_usuario_exigir_activo(payload$Asesor)
+        TRUE
+      }, error = function(e) {
+        racafeForms::racafeNotify(session, "Asesor no disponible", conditionMessage(e), type = "error")
+        FALSE
+      })
+      if (!asesor_valido) return(invisible(NULL))
       payload$Excluir <- input$frm_Excluir %||% "NO"
       meses <- suppressWarnings(as.numeric(input$frm_NumMesesRecuperar))
       if (length(meses) != 1L || is.na(meses) || meses < 1) {

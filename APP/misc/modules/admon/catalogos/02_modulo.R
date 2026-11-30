@@ -2,6 +2,7 @@
 AdministrarCatalogosUI <- function(id) {
   ns <- shiny::NS(id)
   .crm_tabs(
+    shiny::tabPanel("Usuarios CRM", value = "usuarios", AdministrarUsuariosUI(ns("Usuarios"))),
     shiny::tabPanel(
       "Opciones", value = "opciones",
       racafeForms::racafeForm(
@@ -18,8 +19,7 @@ AdministrarCatalogosUI <- function(id) {
         shiny::uiOutput(ns("ADM_Error"))
       )
     ),
-    shiny::tabPanel("Usuarios CRM", value = "usuarios", AdministrarUsuariosUI(ns("Usuarios"))),
-    id = ns("ADM_Seccion"), selected = "opciones"
+    id = ns("ADM_Seccion"), selected = "usuarios"
   )
 }
 

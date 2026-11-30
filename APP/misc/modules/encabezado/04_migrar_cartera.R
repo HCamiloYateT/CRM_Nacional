@@ -1,19 +1,15 @@
 # Migrar Cartera ----
 MigrarCarteraUI <- function(ns) {
-  personas <- Choices()$personas
-  personas <- personas %||% character()
-  personas <- personas[!is.na(personas) & nzchar(personas)]
-
   racafeShiny::racafeOverlayLoader("migracion_loader", ns = ns, triggers = "confirm_migracion",
     racafeForms::racafeForm(
       size = "compact", variant = "plain",
       racafeForms::racafeFormRow(
         .crm_select(
-          "frm_AsesorOrigen", "Asesor origen", choices = personas,
+          "frm_AsesorOrigen", "Asesor origen", choices = character(),
           required = TRUE, ns = ns
         ),
         .crm_select(
-          "frm_AsesorDestino", "Asesor destino", choices = personas,
+          "frm_AsesorDestino", "Asesor destino", choices = character(),
           required = TRUE, ns = ns
         )
       ),
@@ -51,10 +47,23 @@ MigrarCartera <- function(id, usr, es_admin, clientes_raw,
         dplyr::ungroup()
     }
 
+    nombre_opcion <- function(valor, opciones, vacio = "Pendiente") {
+      if (is.null(valor) || !length(valor) || is.na(valor) || !nzchar(valor)) return(vacio)
+      indice <- match(valor, unname(opciones))
+      if (is.na(indice)) valor else names(opciones)[[indice]]
+    }
+
     # Reactivos ----
     cartera_vigente <- shiny::reactive({
       ultimo_registro(clientes_raw())
     })
+
+    asesores_origen_r <- shiny::reactive({
+      x <- as.character(cartera_vigente()$Asesor)
+      .admon_usuarios_choices_codigos(x[!is.na(x) & nzchar(trimws(x))])
+    })
+
+    asesores_destino_r <- shiny::reactive(Choices()$personas)
 
     resumen_migracion_r <- shiny::reactive({
       shiny::req(input$frm_AsesorOrigen, nzchar(input$frm_AsesorOrigen))
@@ -63,17 +72,28 @@ MigrarCartera <- function(id, usr, es_admin, clientes_raw,
     })
 
     # Outputs ----
+    shiny::observeEvent(list(asesores_origen_r(), asesores_destino_r()), {
+      origen <- asesores_origen_r()
+      destino <- asesores_destino_r()
+      .crm_update_select(session, "frm_AsesorOrigen", choices = origen,
+                         selected = intersect(input$frm_AsesorOrigen, unname(origen)))
+      .crm_update_select(session, "frm_AsesorDestino", choices = destino,
+                         selected = intersect(input$frm_AsesorDestino, unname(destino)))
+    }, ignoreNULL = FALSE)
+
     output$resumen_migracion <- shiny::renderUI({
       origen <- input$frm_AsesorOrigen
       destino <- input$frm_AsesorDestino
       if (is.null(origen) || !nzchar(origen)) return(NULL)
+      origen_nombre <- nombre_opcion(origen, asesores_origen_r())
+      destino_nombre <- nombre_opcion(destino, asesores_destino_r())
       n <- nrow(resumen_migracion_r())
       racafeForms::racafeInfoGrid(
         racafeForms::racafeInfoItem("CUENTAS Y LÍNEAS", format(
           n, big.mark = SEP_MILES, decimal.mark = SEP_DECIMAL
         )),
-        racafeForms::racafeInfoItem("ASESOR ORIGEN", origen),
-        racafeForms::racafeInfoItem("ASESOR DESTINO", destino %||% "Pendiente"),
+        racafeForms::racafeInfoItem("ASESOR ORIGEN", origen_nombre),
+        racafeForms::racafeInfoItem("ASESOR DESTINO", destino_nombre),
         columns = 2
       )
     })
@@ -119,6 +139,16 @@ MigrarCartera <- function(id, usr, es_admin, clientes_raw,
           "Origen y destino deben ser diferentes.", type = "warning")
         return(invisible(NULL))
       }
+      if (!origen %in% unname(asesores_origen_r())) {
+        racafeForms::racafeNotify(session, "Selección inválida",
+          "El asesor origen no existe en CRMNALCLIENTE.", type = "warning")
+        return(invisible(NULL))
+      }
+      if (!destino %in% unname(asesores_destino_r())) {
+        racafeForms::racafeNotify(session, "Selección inválida",
+          "Seleccione un asesor destino activo en el catálogo.", type = "warning")
+        return(invisible(NULL))
+      }
       base <- shiny::isolate(resumen_migracion_r())
       if (!nrow(base)) {
         racafeForms::racafeNotify(session, "Sin cartera",
@@ -152,6 +182,7 @@ MigrarCartera <- function(id, usr, es_admin, clientes_raw,
       on.exit(racafeShiny::racafeUpdateOverlayLoader(session, "migracion_loader", FALSE), add = TRUE)
 
       tryCatch({
+        .admon_usuario_exigir_activo(propuesta$destino)
         actual <- ultimo_registro(racafeBD::CargarDatos("CRMNALCLIENTE"))
         base <- actual %>%
           dplyr::filter(as.character(Asesor) == propuesta$origen)
