@@ -465,18 +465,15 @@ Presupuesto <- function(id, dat, clientes_raw, filtros = NULL, margenes_pyg = NU
     }
     
     # Presupuesto mensual: ultimo proceso del anio por cliente/linea
-    obtener_presupuesto <- function(data, clientes, periodo) {
+    obtener_presupuesto <- function(clientes, periodo) {
       clientes %>%
-        transmute(
-          CliNitPpal, LinNegCod, Periodo = periodo,
-          PptoSS = dplyr::coalesce(SSPpto, 0) / 12,
-          PptoMa = dplyr::coalesce(MNFCCPpto, 0) / 12
-        ) %>%
+        summarise(Periodo = periodo, PptoSS = sum(SSPpto, na.rm = TRUE) / 12,
+                  PptoMa = sum(MNFCCPpto, na.rm = TRUE) / 12) %>%
         tidyr::expand_grid(Fecha = .MESES)
     }
     
     # Snapshot de presupuesto con dimensiones extendidas
-    obtener_presupuesto_dim <- function(data, clientes, periodo) {
+    obtener_presupuesto_dim <- function(clientes) {
       clientes %>%
         transmute(
           CliNitPpal, LinNegCod, LinNeg = LinNegocio, Segmento,
@@ -773,7 +770,6 @@ Presupuesto <- function(id, dat, clientes_raw, filtros = NULL, margenes_pyg = NU
     }
     
     .aplicar_seleccion <- function(datos, columna, seleccion) {
-      if (.filtro_completo(datos, columna, seleccion)) return(datos)
       seleccion <- setdiff(as.character(seleccion), "")
       if (columna %in% c("CLLinNegNo", "LinNegocio") && "DIFERENCIADOS" %in% seleccion) {
         seleccion <- unique(c(seleccion, "A LA MEDIDA"))
@@ -782,55 +778,23 @@ Presupuesto <- function(id, dat, clientes_raw, filtros = NULL, margenes_pyg = NU
       datos %>% filter(as.character(.data[[columna]]) %in% seleccion)
     }
     
-    llaves_producto_r <- reactive({
-      f <- filtros_r()
-      if (is.null(f)) return(NULL)
-      datos <- if (shiny::is.reactive(dat)) dat() else dat
-      req(is.data.frame(datos))
-      for (columna in c("Categoria", "Producto", "CLLinNegNo")) {
-        if (!columna %in% names(datos)) datos[[columna]] <- "SIN DATO"
-      }
-      datos <- datos %>%
-        mutate(LinNegCod = ifelse(as.numeric(LinNegCod) == 20000, 21000, as.numeric(LinNegCod)))
-      universo <- datos %>% .aplicar_seleccion("CLLinNegNo", f$linneg)
-      categorias <- unique(as.character(universo$Categoria))
-      productos <- unique(as.character(
-        .aplicar_seleccion(universo, "Categoria", f$categoria)$Producto
-      ))
-      hay_restriccion <- (!is.null(f$categoria) && !setequal(f$categoria, categorias)) ||
-        (!is.null(f$producto) && !setequal(f$producto, productos))
-      if (!hay_restriccion) return(NULL)
-      universo %>%
-        .aplicar_seleccion("Categoria", f$categoria) %>%
-        .aplicar_seleccion("Producto", f$producto) %>%
-        distinct(CliNitPpal, LinNegCod)
-    })
-    
     # Población comercial del presupuesto ----
     poblacion_presupuesto_r <- reactive({
-      datos <- .resolver_datos(dat)
-      req(is.data.frame(datos))
       f <- filtros_r()
-      for (columna in c("CLLinNegNo", "Segmento", "Asesor", "Categoria", "Producto")) {
-        if (!columna %in% names(datos)) datos[[columna]] <- "SIN DATO"
-      }
-      datos <- datos %>%
-        mutate(LinNegCod = ifelse(LinNegCod == 20000, 21000, LinNegCod))
       if (is.null(f)) return(NULL)
+      datos <- .resolver_datos(dat) %>%
+        select(CliNitPpal, LinNegCod, CLLinNegNo, Asesor, Segmento, Categoria, Producto) %>%
+        distinct()
       datos <- .aplicar_seleccion(datos, "CLLinNegNo", f$linneg)
-      restricciones <- any(c(
-        !.filtro_completo(datos, "Categoria", f$categoria),
-        !.filtro_completo(datos, "Producto", f$producto)
-      ))
-      if (!restricciones) return(NULL)
-      datos %>%
-        .aplicar_seleccion("Categoria", f$categoria) %>%
-        .aplicar_seleccion("Producto", f$producto) %>%
-        distinct(CliNitPpal, LinNegCod)
+      if (.filtro_completo(datos, "Categoria", f$categoria) &&
+          .filtro_completo(datos, "Producto", f$producto)) return(NULL)
+      .gc_filtrar_dimensiones(datos, f) %>%
+        transmute(CliNitPpal, LinNegCod = if_else(LinNegCod == 20000, 21000, as.numeric(LinNegCod))) %>%
+        distinct()
     })
-    
+
     # Presupuesto CRM ----
-    clientes_presupuesto_r <- reactive({
+    snapshot_presupuesto_r <- reactive({
       clientes <- if (shiny::is.reactive(clientes_raw)) clientes_raw() else clientes_raw
       req(is.data.frame(clientes))
       requeridas <- c("FecProceso", "CLCliNit", "CliNitPpal", "LinNegCod", "SSPpto", "MNFCCPpto",
@@ -838,8 +802,8 @@ Presupuesto <- function(id, dat, clientes_raw, filtros = NULL, margenes_pyg = NU
       validate(need(all(requeridas %in% names(clientes)),
                     paste("Faltan columnas de presupuesto:",
                           paste(setdiff(requeridas, names(clientes)), collapse = ", "))))
-      for (columna in c("Depto", "Mpio", "PerRazSoc")) {
-        if (!columna %in% names(clientes)) clientes[[columna]] <- NA_character_
+      for (columna in c("Depto", "Mpio", "PerRazSoc", "Excluir")) {
+        if (!columna %in% names(clientes)) clientes[[columna]] <- rep(NA_character_, nrow(clientes))
       }
       clientes <- clientes %>%
         mutate(
@@ -849,11 +813,12 @@ Presupuesto <- function(id, dat, clientes_raw, filtros = NULL, margenes_pyg = NU
           LinNegCod = ifelse(as.numeric(LinNegCod) == 20000, 21000, as.numeric(LinNegCod)),
           SSPpto = suppressWarnings(as.numeric(SSPpto)),
           MNFCCPpto = suppressWarnings(as.numeric(MNFCCPpto)),
-          LinNegocio = ifelse(LinNegCod == 10000, "CONVENCIONALES", "A LA MEDIDA")
+          LinNegocio = ifelse(LinNegCod == 10000, "CONVENCIONALES", "A LA MEDIDA"),
+          Asesor = toupper(trimws(as.character(Asesor))),
+          Segmento = coalesce(na_if(trimws(as.character(Segmento)), ""), "SIN DATO")
         ) %>%
-        filter(!is.na(CLCliNit), !is.na(CliNitPpal), !is.na(LinNegCod),
-               !is.na(FecProceso), lubridate::year(FecProceso) == lubridate::year(Sys.Date()),
-               !is.na(Asesor), Asesor != "TOMÁS RESTREPO") %>%
+        filter(!is.na(CLCliNit), !is.na(CliNitPpal), LinNegCod %in% c(10000, 21000),
+               lubridate::year(FecProceso) == periodo_r()) %>%
         group_by(CLCliNit, LinNegCod) %>%
         filter(FecProceso == max(FecProceso, na.rm = TRUE)) %>%
         summarise(
@@ -868,19 +833,23 @@ Presupuesto <- function(id, dat, clientes_raw, filtros = NULL, margenes_pyg = NU
           Mpio = dplyr::first(Mpio),
           PerRazSoc = dplyr::first(PerRazSoc),
           LinNegocio = dplyr::first(LinNegocio),
+          Excluir = dplyr::first(Excluir),
           .groups = "drop"
         )
-      if (any(clientes$ValoresSacos > 1L | clientes$ValoresMargen > 1L)) {
-        stop("Existen valores distintos en la última fecha por CLCliNit y LinNegCod.")
-      }
-      clientes <- clientes %>%
-        select(-ValoresSacos, -ValoresMargen)
+      clientes
+    })
+    clientes_presupuesto_r <- reactive({
+      clientes <- snapshot_presupuesto_r() %>% filter(!Excluir %in% "SI")
       f <- filtros_r()
       if (!is.null(f)) {
         clientes <- .aplicar_seleccion(clientes, "LinNegocio", f$linneg)
         clientes <- .aplicar_seleccion(clientes, "Segmento", f$segmento)
         clientes <- .aplicar_seleccion(clientes, "Asesor", f$asesor)
       }
+      if (any(clientes$ValoresSacos > 1L | clientes$ValoresMargen > 1L)) {
+        stop("Existen valores distintos en la última fecha por CLCliNit y LinNegCod.")
+      }
+      clientes <- clientes %>% select(-ValoresSacos, -ValoresMargen, -Excluir)
       llaves <- poblacion_presupuesto_r()
       if (!is.null(llaves)) {
         clientes <- clientes %>% semi_join(llaves, by = c("CliNitPpal", "LinNegCod"))
@@ -897,7 +866,7 @@ Presupuesto <- function(id, dat, clientes_raw, filtros = NULL, margenes_pyg = NU
                           paste(setdiff(requeridas, names(datos)), collapse = ", "))))
       for (columna in c("CLLinNegNo", "Segmento", "Asesor", "PerRazSoc", "Depto", "Mpio",
                         "CLLotCod", "Categoria", "Producto", "Excluir", "ProdExcluir")) {
-        if (!columna %in% names(datos)) datos[[columna]] <- NA
+        if (!columna %in% names(datos)) datos[[columna]] <- rep(NA, nrow(datos))
       }
       clientes <- clientes_presupuesto_r() %>%
         group_by(CliNitPpal, LinNegCod) %>%
@@ -940,13 +909,11 @@ Presupuesto <- function(id, dat, clientes_raw, filtros = NULL, margenes_pyg = NU
       datos %>% filter(!is.na(FecMes))
     })
     
-    periodo_r <- reactive({
-      f <- filtros_r()
-      if (!is.null(f$fecha) && length(f$fecha) == 2L) {
-        return(lubridate::year(as.Date(f$fecha[[2L]])))
-      }
-      lubridate::year(Sys.Date())
-    })
+    periodo_r <- reactiveVal(lubridate::year(Sys.Date()))
+    observeEvent(filtros_r()$fecha, {
+      fecha <- filtros_r()$fecha
+      if (length(fecha) == 2L && !anyNA(fecha)) periodo_r(lubridate::year(as.Date(fecha[[2L]])))
+    }, priority = 100)
     calendario_r <- reactive({
       .crm_calendario_presupuesto(cierre_pyg_r(), periodo_r())
     })
@@ -968,8 +935,6 @@ Presupuesto <- function(id, dat, clientes_raw, filtros = NULL, margenes_pyg = NU
       columnas_ejecucion <- c("AplicarFechaEstimada", "MesEjecucionPresupuesto",
         "SacosEjecucionPresupuesto70", "MargenEjecucionPresupuesto")
       if (!all(columnas_ejecucion %in% names(x))) x <- .crm_capa_ejecucion(x)
-      f <- filtros_r()
-      if (!is.null(f)) x <- .gc_filtrar_dimensiones(x, f)
       if ("IdRegistroCRM" %in% names(x) && anyDuplicated(x$IdRegistroCRM[!is.na(x$IdRegistroCRM)])) {
         stop("El maestro de presupuesto contiene hechos duplicados.")
       }
@@ -983,20 +948,14 @@ Presupuesto <- function(id, dat, clientes_raw, filtros = NULL, margenes_pyg = NU
         summarise(Sacos70 = .com_suma(SacosEjecucionPresupuesto70),
           MargenFCC = .com_suma(MargenEjecucionPresupuesto), .groups = "drop")
     })
-    ppto_r          <- reactive({ obtener_presupuesto(datos_centrales_r(), clientes_presupuesto_r(), periodo_r()) })
+    ppto_r          <- reactive({ obtener_presupuesto(clientes_presupuesto_r(), periodo_r()) })
     datos_dim_r     <- reactive({ procesar_datos_dim(datos_centrales_r(), periodo_r()) })
-    ppto_dim_r      <- reactive({ obtener_presupuesto_dim(datos_centrales_r(), clientes_presupuesto_r(), periodo_r()) })
+    ppto_dim_r      <- reactive({ obtener_presupuesto_dim(clientes_presupuesto_r()) })
     lotes_dim_r     <- reactive({ procesar_lotes_dim(datos_centrales_r(), periodo_r()) })
     datos_grafico_r <- reactive({
       preparar_datos_grafico(datos_act_r(), ppto_r(), periodo_r())
     })
     
-    capas_mes <- reactive({
-      fuente <- if (is.null(maestro)) dat() else maestro()
-      fuente <- .gc_filtrar_dimensiones(fuente, filtros_r())
-      f <- filtros_r()$fecha
-      .crm_capas_mensuales(fuente, as.Date(f[[1]]), as.Date(f[[2]]))
-    })
     presupuesto_mes <- reactive({
       p <- ppto_r() %>% group_by(Periodo, Fecha) %>% summarise(PptoSacos = .com_suma(PptoSS),
         PptoMargen = .com_suma(PptoMa), .groups = "drop")
@@ -1004,8 +963,7 @@ Presupuesto <- function(id, dat, clientes_raw, filtros = NULL, margenes_pyg = NU
       p %>% arrange(Mes)
     })
     .graficar_capas <- function(medida) {
-      fuente <- if (is.null(maestro)) dat() else maestro()
-      fuente <- .gc_filtrar_dimensiones(fuente, filtros_r())
+      fuente <- if (is.null(maestro)) .gc_filtrar_dimensiones(dat(), filtros_r()) else maestro()
       .ppto_grafico_comercial(.ppto_series_comerciales(fuente, presupuesto_mes(),
         as.Date(filtros_r()$fecha[[2]]), medida, isTRUE(input$vista_acumulada)), medida)
     }
@@ -1389,7 +1347,7 @@ Presupuesto <- function(id, dat, clientes_raw, filtros = NULL, margenes_pyg = NU
                LinNegCod = ifelse(as.numeric(LinNegCod) == 20000, 21000, as.numeric(LinNegCod)),
                SSPpto = suppressWarnings(as.numeric(SSPpto)),
                MNFCCPpto = suppressWarnings(as.numeric(MNFCCPpto))) %>%
-        filter(!is.na(FecProceso), lubridate::year(FecProceso) == lubridate::year(Sys.Date()),
+        filter(!is.na(FecProceso), lubridate::year(FecProceso) == periodo_r(),
                LinNegCod %in% c(10000, 21000), !is.na(CLCliNit)) %>%
         group_by(CLCliNit, LinNegCod) %>%
         filter(FecProceso == max(FecProceso, na.rm = TRUE)) %>%
@@ -1400,7 +1358,8 @@ Presupuesto <- function(id, dat, clientes_raw, filtros = NULL, margenes_pyg = NU
                   ValoresMargen = dplyr::n_distinct(MNFCCPpto, na.rm = TRUE),
                   .groups = "drop")
       
-      crm_industria <- crm_base %>% filter(!is.na(Asesor), Asesor != "TOMÁS RESTREPO")
+      crm_industria <- crm_base %>%
+        filter(toupper(trimws(Asesor)) %in% unname(.admon_usuarios_choices()))
       crm_modulo <- clientes_presupuesto_r()
       
       .resumen_auditoria <- function(df) {

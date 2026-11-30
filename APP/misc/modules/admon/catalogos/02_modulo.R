@@ -16,7 +16,8 @@ AdministrarCatalogosUI <- function(id) {
           ), align = "right"
         ),
         shiny::uiOutput(ns("ADM_Estado")),
-        shiny::uiOutput(ns("ADM_Error"))
+        shiny::uiOutput(ns("ADM_Error")),
+        .crm_disclosure("Colores", EscalasComercialesUI(ns("Colores")))
       )
     ),
     id = ns("ADM_Seccion"), selected = "usuarios"
@@ -27,6 +28,7 @@ AdministrarCatalogos <- function(id, usuario, grupo, es_admin, pedidos) {
   shiny::moduleServer(id, function(input, output, session) {
     ns <- session$ns
     AdministrarUsuarios("Usuarios", pedidos, usuario, es_admin)
+    EscalasComerciales("Colores", es_admin)
     
     # Constantes ----
     etiquetas <- c(

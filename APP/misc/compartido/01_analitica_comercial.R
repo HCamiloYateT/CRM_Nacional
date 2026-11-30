@@ -22,13 +22,14 @@
 .gc_filtrar_dimensiones <- function(datos, filtros) {
   mapa <- c(Asesor = "asesor", Segmento = "segmento", CLLinNegNo = "linneg",
             Categoria = "categoria", Producto = "producto")
-  for (col in names(mapa)) {
-    if (col %in% names(datos)) datos <- datos[datos[[col]] %in% filtros[[mapa[[col]]]], , drop = FALSE]
+  filas <- rep(TRUE, nrow(datos))
+  for (col in intersect(names(mapa), names(datos))) {
+    filas <- filas & datos[[col]] %in% filtros[[mapa[[col]]]]
   }
   for (col in intersect(c("Excluir", "ProdExcluir"), names(datos))) {
-    datos <- datos[is.na(datos[[col]]) | datos[[col]] != "SI", , drop = FALSE]
+    filas <- filas & !datos[[col]] %in% "SI"
   }
-  datos
+  if (all(filas)) datos else datos[filas, , drop = FALSE]
 }
 .gc_descarga <- function(output, datos, nombre) {
   output$descargar <- shiny::downloadHandler(
