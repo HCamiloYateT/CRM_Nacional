@@ -2019,6 +2019,11 @@ Presupuesto <- function(id, dat, clientes_raw, filtros = NULL, margenes_pyg = NU
           )
         )
       
+      limites <- c(df$.b_verde, df$.act)
+      limites <- limites[is.finite(limites)]
+      shiny::validate(shiny::need(length(limites) > 0L, "Sin datos de velocidad para los filtros aplicados."))
+      x_max <- max(1, limites * 1.05)
+
       bar_w  <- 0.25
       band_w <- 0.55
       
@@ -2056,8 +2061,6 @@ Presupuesto <- function(id, dat, clientes_raw, filtros = NULL, margenes_pyg = NU
           ),
           hoverinfo = "skip", showlegend = TRUE
         )
-      
-      x_max <- max(df$.b_verde * 1.05, df$.act * 1.05, na.rm = TRUE)
       
       p %>%
         layout(

@@ -175,11 +175,19 @@
 # Resolver asignaciones históricas guardadas con el nombre de la persona.
 .admon_asesor_codigo <- function(x, catalogo) {
   codigo <- .admon_usuario_codigo(x)
-  nombres <- .admon_usuario_codigo(catalogo$nombre)
-  unicos <- !duplicated(nombres) & !duplicated(nombres, fromLast = TRUE)
-  indice <- match(codigo, nombres[unicos])
+  normalizar <- function(valor) {
+    valor <- stringi::stri_trans_general(.admon_usuario_codigo(valor), "Latin-ASCII")
+    gsub("[[:space:]]+", " ", valor)
+  }
+  alias <- c(catalogo$nombre, "JONATHAN")
+  usuarios <- c(catalogo$usuario, "JGCANON")
+  alias <- normalizar(alias)
+  pares <- unique(data.frame(alias, usuario = usuarios))
+  unicos <- !duplicated(pares$alias) & !duplicated(pares$alias, fromLast = TRUE) &
+    pares$usuario %in% catalogo$usuario
+  indice <- match(normalizar(codigo), pares$alias[unicos])
   resolver <- !is.na(indice) & !codigo %in% catalogo$usuario
-  codigo[resolver] <- catalogo$usuario[unicos][indice[resolver]]
+  codigo[resolver] <- pares$usuario[unicos][indice[resolver]]
   codigo
 }
 

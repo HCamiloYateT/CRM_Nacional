@@ -47,7 +47,7 @@ server <- function(input, output, session) {
     .admon_usuarios_actualizacion()
     .admon_usuarios_filas()
   })
-  filtros <- Filtros("Filtros", usuario, es_admin, dat = maestro_base_comercial)
+  filtros <- Filtros("Filtros", usuario, es_admin, dat = maestro_base_comercial, catalogo_asesores = catalogo_asesores)
   
   # Una exportación compartida por proceso alimenta las sesiones sin releer SQL.
   ruta_exportacion <- file.path(.ruta_app, "data", "data.RData")
