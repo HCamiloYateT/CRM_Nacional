@@ -24,7 +24,7 @@ CrearNotasUI <- function(id, en_modal = FALSE) {
                                                                  choices = stats::setNames(.TSK_PRIORIDADES, toupper(.TSK_PRIORIDADES)), selected = "MEDIA", multiple = FALSE,
                                                                  empty = FALSE, size = 4, ns = ns),
                                   .crm_select("NOT_Responsable", label = "Responsable", required = TRUE,
-                                                                 choices = stats::setNames(Choices()$personas, toupper(Choices()$personas)), selected = NULL, multiple = FALSE,
+                                                                 choices = Choices()$personas, selected = NULL, multiple = FALSE,
                                                                  empty = TRUE, size = 10, ns = ns)
                                 )
                               )
@@ -61,9 +61,11 @@ CrearNotasUI <- function(id, en_modal = FALSE) {
 
 .enviar_tarea_nacional <- function(registro) {
   responsable <- as.character(registro$Responsable[[1]])
-  i <- match(toupper(responsable), toupper(VENDEDORES_DATA$Nombre))
+  vendedores <- VendedoresData()
+  i <- match(toupper(responsable), toupper(vendedores$Asesor))
+  if (is.na(i)) i <- match(toupper(responsable), toupper(vendedores$Nombre))
   correo <- if (isTRUE(getOption("crm.desarrollo"))) "hcyate@racafe.com" else if (!is.na(i)) {
-    VENDEDORES_DATA$Email[i]
+    vendedores$Email[i]
   } else {
     clave <- tolower(trimws(responsable))
     if (!grepl("^[a-z0-9._-]+$", clave)) stop("El responsable no tiene correo corporativo asociado.")
@@ -295,7 +297,9 @@ CrearNotas <- function(id, usuario, abrir = NULL) {
     
     observeEvent(list(usuario(), if (en_modal) abrir()), {
       req(usuario())
-      personas <- unique(c(usuario(), as.character(catalogos_r()$personas)))
+      personas <- catalogos_r()$personas
+      if (!usuario() %in% personas) personas <- c(stats::setNames(usuario(), usuario()), personas)
+      personas <- personas[!duplicated(as.character(personas))]
       .crm_update_select(session, "NOT_Responsable", choices = personas, selected = usuario())
     }, ignoreNULL = FALSE)
     

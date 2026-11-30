@@ -1,7 +1,7 @@
 # Migrar Cartera ----
 MigrarCarteraUI <- function(ns) {
   personas <- Choices()$personas
-  personas <- as.character(personas %||% character())
+  personas <- personas %||% character()
   personas <- personas[!is.na(personas) & nzchar(personas)]
 
   racafeShiny::racafeOverlayLoader("migracion_loader", ns = ns, triggers = "confirm_migracion",

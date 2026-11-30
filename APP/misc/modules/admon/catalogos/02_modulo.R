@@ -1,26 +1,32 @@
 # Modulo ----
 AdministrarCatalogosUI <- function(id) {
   ns <- shiny::NS(id)
-  racafeForms::racafeForm(
-    size = "compact", variant = "plain",
-    racafeForms::racafeFormGroup(
-      shiny::uiOutput(ns("ADM_CatalogoUI"))
+  .crm_tabs(
+    shiny::tabPanel(
+      "Opciones", value = "opciones",
+      racafeForms::racafeForm(
+        size = "compact", variant = "plain",
+        racafeForms::racafeFormGroup(shiny::uiOutput(ns("ADM_CatalogoUI"))),
+        shiny::uiOutput(ns("ADM_Tablas")),
+        racafeForms::racafeFormFooter(
+          racafeForms::racafeButton(
+            "ADM_Guardar", "Guardar cambios", icon = "floppy-disk",
+            variant = "primary", size = "xs", ns = ns
+          ), align = "right"
+        ),
+        shiny::uiOutput(ns("ADM_Estado")),
+        shiny::uiOutput(ns("ADM_Error"))
+      )
     ),
-    shiny::uiOutput(ns("ADM_Tablas")),
-    racafeForms::racafeFormFooter(
-      racafeForms::racafeButton(
-        "ADM_Guardar", "Guardar cambios", icon = "floppy-disk",
-        variant = "primary", size = "xs", ns = ns
-      ), align = "right"
-    ),
-    shiny::uiOutput(ns("ADM_Estado")),
-    shiny::uiOutput(ns("ADM_Error"))
+    shiny::tabPanel("Usuarios CRM", value = "usuarios", AdministrarUsuariosUI(ns("Usuarios"))),
+    id = ns("ADM_Seccion"), selected = "opciones"
   )
 }
 
-AdministrarCatalogos <- function(id, usuario, grupo, es_admin) {
+AdministrarCatalogos <- function(id, usuario, grupo, es_admin, pedidos) {
   shiny::moduleServer(id, function(input, output, session) {
     ns <- session$ns
+    AdministrarUsuarios("Usuarios", pedidos, usuario, es_admin)
     
     # Constantes ----
     etiquetas <- c(
@@ -33,7 +39,7 @@ AdministrarCatalogos <- function(id, usuario, grupo, es_admin) {
       pot_unidad_consumo = "Potencial: unidades", pot_certificaciones = "Potencial: certificaciones",
       directorio_red_social = "Directorio: redes sociales", cot_divisa = "Divisas del cotizador", tipo_nota = "Tipos de nota o tarea"
     )
-    excluidos <- c("categoria", "producto", "detalle_origen", "detalle_raz_descarte", "paises", "deptos",
+    excluidos <- c("personas", "categoria", "producto", "detalle_origen", "detalle_raz_descarte", "paises", "deptos",
                    "direccion_via", "direccion_cardinalidad")
     
     # Reactivos ----

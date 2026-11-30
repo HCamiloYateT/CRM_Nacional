@@ -587,7 +587,7 @@ server <- function(input, output, session) {
     AdministrarCatalogosUI("Administrar")
   }, function() {
     req(isTRUE(es_admin()))
-    AdministrarCatalogos("Administrar", usuario, grupo, es_admin)
+    AdministrarCatalogos("Administrar", usuario, grupo, es_admin, maestro_base_comercial)
   })
 
   CargarTabUnaVez("AD_Transversales", "ui_AD_Transversales", function() {

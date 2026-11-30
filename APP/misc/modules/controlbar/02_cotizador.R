@@ -44,16 +44,6 @@
   normalizePath(ruta, winslash = "/", mustWork = TRUE)
 }
 
-VENDEDORES_DATA <- data.frame(
-  Asesor = c("CMEDINA", "JGCANON", "LABOYACA", "GACORREDOR"),
-  Nombre = c("Carlos Medina", "Jonathan Cañon", "Luis Boyacá", "Gustavo Corredor"),
-  Cargo = c("Coordinador Negocios Industria Nacional", "Jefe Negocios Industria Nacional",
-            "Asesor Comercial", "Asesor Comercial"),
-  Email = c("cmedina@racafe.com", "jgcanon@racafe.com", "laboyaca@racafe.com", "gacorredor@racafe.com"),
-  stringsAsFactors = FALSE
-)
-
-
 # Funciones ----
 .cot_valor_seguro <- function(x) {
   if (EsVacio(x)) "" else as.character(x[[1]])
@@ -270,7 +260,7 @@ CotizacionUI <- function(id) {
                                                        shiny::conditionalPanel(
                                                          condition = sprintf("!input['%s']", ns("COT_NombrePropio")),
                                                          .crm_select("COT_Responsable", label = "Responsable",
-                                                                                        choices = .cot_choices_ui(Choices()$personas), selected = NULL,
+                                                                                        choices = Choices()$personas, selected = NULL,
                                                                                         multiple = FALSE, ns = ns, size = 10)
                                                        ),
                                                        racafeForms::racafeFormRow(columns = 2, responsive = "fixed",
@@ -477,7 +467,8 @@ Cotizacion <- function(id, usuario, dat) {
       
       asesor <- input$COT_Responsable %||% usuario()
       
-      vendedor <- VENDEDORES_DATA[VENDEDORES_DATA$Asesor == asesor, , drop = FALSE]
+      vendedores <- VendedoresData()
+      vendedor <- vendedores[vendedores$Asesor == asesor, , drop = FALSE]
       
       if (nrow(vendedor) == 0L) {
         return(NULL)
