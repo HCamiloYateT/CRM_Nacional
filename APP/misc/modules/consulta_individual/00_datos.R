@@ -34,12 +34,13 @@
     visibles <- contactos[as.character(contactos$CodContacto) %in% codigos_visibles, , drop = FALSE]
   }
   c <- .crm_marcas_historia(visibles)
-  asesor <- .in_id(.gc_columna(c, "Asesor"))
-  # Una entidad aún sin asesor conserva su ficha; una selección global vacía no incluye ninguna.
-  permitidas <- length(filtros$asesor) > 0L & (is.na(asesor) |
-    vapply(strsplit(dplyr::coalesce(asesor, ""), " | ", fixed = TRUE),
-      function(x) any(x %in% filtros$asesor), logical(1)))
-  c <- c[permitidas, , drop = FALSE]
+  if (!isTRUE(admin)) {
+    asesor <- .in_id(.gc_columna(c, "Asesor"))
+    permitidas <- length(filtros$asesor) > 0L & (is.na(asesor) |
+      vapply(strsplit(dplyr::coalesce(asesor, ""), " | ", fixed = TRUE),
+        function(x) any(x %in% filtros$asesor), logical(1)))
+    c <- c[permitidas, , drop = FALSE]
+  }
   base <- data.frame(Clave = if (nrow(c)) paste0("contacto:", .in_id(.gc_columna(c, "CodContacto"))) else character(),
     Codigo = .in_id(.gc_columna(c, "CodContacto")), Nombre = as.character(.gc_columna(c, "PerRazSoc")),
     NIT = .in_id(.gc_columna(c, "PerCod")), Principal = rep(NA_character_, nrow(c)),
@@ -81,6 +82,7 @@
   }
   agregar(detalle, "CLCliNit")
   agregar(hechos, "CLCliNit")
+  if (isTRUE(admin)) agregar(directorio, "PerCod")
   cuentas <- cuentas[!is.na(cuentas$NIT), , drop = FALSE] %>%
     dplyr::group_by(NIT) %>% dplyr::summarise(Principal = .gc_unico(Principal),
       Nombre = dplyr::first(Nombre), Asesor = paste(sort(unique(stats::na.omit(Asesor))), collapse = " | "),
@@ -103,11 +105,13 @@
   }
   cuentas$Asesor <- asignaciones$Asesor[match(cuentas$Principal, .in_id(asignaciones$CliNitPpal))]
   base$Principal <- dplyr::coalesce(unname(mapa[base$NitFacturacion]), base$Principal)
-  for (i in seq_len(nrow(cuentas))) {
-    relacionados <- base[base$Clave == cuentas$Clave[[i]], , drop = FALSE]
-    if (!nrow(relacionados)) next
+  contactos_por_clave <- split(seq_len(nrow(base)), base$Clave)
+  nits_con_ventas <- .in_id(.gc_columna(hechos, "CLCliNit"))
+  con_contacto <- which(cuentas$Clave %in% names(contactos_por_clave))
+  for (i in con_contacto) {
+    relacionados <- base[contactos_por_clave[[cuentas$Clave[[i]]]], , drop = FALSE]
     cuentas$Codigo[[i]] <- paste(unique(relacionados$Codigo), collapse = "|")
-    nit_con_ventas <- is.data.frame(hechos) && any(.in_id(.gc_columna(hechos, "CLCliNit")) %in% cuentas$NIT[[i]])
+    nit_con_ventas <- cuentas$NIT[[i]] %in% nits_con_ventas
     if (any(relacionados$Tipo == "DESCARTADO")) cuentas$Tipo[[i]] <- "DESCARTADO" else
       if (!nit_con_ventas) cuentas$Tipo[[i]] <- relacionados$Tipo[[1]]
     if (!cuentas$NIT[[i]] %in% nombres_directorio) cuentas$Nombre[[i]] <- relacionados$Nombre[[1]]

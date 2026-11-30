@@ -120,6 +120,8 @@
     iniciales <- iniciales[!iniciales$usuario %in% guardados$usuario, , drop = FALSE]
     iniciales <- rbind(iniciales, guardados)
   }
+  sin_nombre <- iniciales$usuario == "JAAGUILAR" & iniciales$nombre == iniciales$usuario
+  iniciales$nombre[sin_nombre] <- "Alejandro Aguilar"
   .admon_usuarios_validar(iniciales)
 }
 

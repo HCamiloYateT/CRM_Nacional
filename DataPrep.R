@@ -2881,14 +2881,33 @@ if (!dir.exists("APP/data")) dir.create("APP/data", recursive = TRUE)
 sys.source("APP/misc/datos/01_contrato.R", envir = environment())
 .crm_validar_maestro(crm_maestro, homologaciones)
 
-# Escribir fuera del archivo vigente evita que la app lea una exportación incompleta.
+# Publicar la exportación local y, si se configura, una copia para la app publicada.
 ruta_exportacion <- "APP/data/data.RData"
-ruta_temporal <- tempfile("crm_exportacion_", tmpdir = dirname(ruta_exportacion))
-tryCatch({
-  save(crm_maestro, homologaciones, file = ruta_temporal, compress = "gzip")
-  if (!file.rename(ruta_temporal, ruta_exportacion)) stop("No se pudo publicar la exportación del CRM.")
-}, finally = {
-  if (file.exists(ruta_temporal)) unlink(ruta_temporal)
-})
+ruta_publicacion <- trimws(Sys.getenv("CRM_RUTA_PUBLICACION", unset = ""))
+if (nzchar(ruta_publicacion)) {
+  if (!dir.exists(dirname(ruta_publicacion)) || dir.exists(ruta_publicacion)) {
+    stop("CRM_RUTA_PUBLICACION debe indicar el archivo data.RData en un directorio existente.")
+  }
+  if (basename(ruta_publicacion) != "data.RData") {
+    stop("El destino de CRM_RUTA_PUBLICACION debe llamarse data.RData.")
+  }
+}
+
+.publicar_exportacion <- function(destino, origen = NULL) {
+  ruta_temporal <- tempfile("crm_exportacion_", tmpdir = dirname(destino))
+  on.exit(unlink(ruta_temporal), add = TRUE)
+  if (is.null(origen)) {
+    save(crm_maestro, homologaciones, file = ruta_temporal, compress = "gzip")
+  } else if (!file.copy(origen, ruta_temporal)) {
+    stop("No se pudo copiar la exportación para publicación.", call. = FALSE)
+  }
+  if (!file.rename(ruta_temporal, destino)) stop("No se pudo publicar la exportación del CRM.", call. = FALSE)
+}
+
+.publicar_exportacion(ruta_exportacion)
+if (nzchar(ruta_publicacion) &&
+    normalizePath(ruta_exportacion) != normalizePath(ruta_publicacion, mustWork = FALSE)) {
+  .publicar_exportacion(ruta_publicacion, origen = ruta_exportacion)
+}
 
 tictoc::toc()

@@ -102,7 +102,11 @@ Filtros <- function(id, usuario, es_admin, dat, catalogo_asesores) {
       personas <- .filtros_choices(catalogos$personas, FALSE)
       autorizado <- isTRUE(es_admin())
       cuenta <- .admon_asesor_codigo(usuario(), catalogo_asesores())
-      permitidos <- if (autorizado) personas else {
+      permitidos <- if (autorizado) {
+        catalogo <- catalogo_asesores()
+        historicos <- catalogo[catalogo$usuario %in% "JAAGUILAR", , drop = FALSE]
+        .filtros_choices(c(personas, stats::setNames(historicos$usuario, historicos$nombre)), FALSE)
+      } else {
         personas[personas %in% cuenta]
       }
       anteriores <- asesores_permitidos()

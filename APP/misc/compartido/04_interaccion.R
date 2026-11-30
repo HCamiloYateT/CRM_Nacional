@@ -278,14 +278,19 @@
   racafeForms::racafeSelectSelection(input, session, id, choices)
 }
 
-# Preloader para acciones explícitas de carga y cálculo ----
+# Preloader para actividad sostenida y acciones explícitas ----
 .crm_loader_ui <- function(show_logo = TRUE) {
-  racafeShiny::racafeLoaderUI(startup = FALSE, busy = FALSE, show_logo = show_logo,
+  shiny::tagList(
+    shiny::tags$style(shiny::HTML(paste0(
+      "#rsh-loader-host:not([hidden]){animation:crm-mostrar-loader 0s 350ms both}",
+      "@keyframes crm-mostrar-loader{from{visibility:hidden}to{visibility:visible}}"
+    ))),
+    racafeShiny::racafeLoaderUI(startup = FALSE, busy = TRUE, show_logo = show_logo,
       triggers = c(calculando = "ConsultaIndividual-aplicar_precio", calculando = "ConsultaIndividualModal-aplicar_precio",
         actualizar = "FT_Actualizar", actualizar = "ind_kpis-actualizar",
         consultar = "Tareas-actualizar", consultar = "Oportunidades-actualizar",
         calculando = "Calculadora-pesos-Calcular", calculando = "Calculadora-dolares-Calcular",
-        calculando = "Calculadora-coproductos-Calcular", calculando = "MarketBasket-analizar"))
+        calculando = "Calculadora-coproductos-Calcular", calculando = "MarketBasket-analizar")))
 }
 
 # Adaptar notas de componentes anteriores sin duplicar su lógica ni cambiar sus IDs ----

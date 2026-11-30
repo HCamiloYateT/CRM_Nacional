@@ -45,15 +45,26 @@ ConsultaIndividual <- function(id, hechos, clientes, filtros, usuario, es_admin,
       x
     })
     datos_dimensiones <- shiny::reactive({
+      if (isTRUE(es_admin())) {
+        x <- hechos()
+        f <- filtros()
+        shiny::req(!is.null(f))
+        f$asesor <- unique(x$Asesor)
+        return(.gc_filtrar_dimensiones(x, f))
+      }
       if (shiny::is.reactive(data_t)) data_t() else .gc_filtrar_dimensiones(hechos(), filtros())
     })
     catalogo_clientes <- shiny::reactive(.com_clientes(clientes(), periodo()[[2]], filtros()))
+    asignaciones <- shiny::reactive(.com_clientes(clientes(), Sys.Date()))
     catalogo <- shiny::reactive({
-      crm <- contactos()
-      .in_catalogo(crm, catalogo_clientes(), data.frame(), vinculos()$datos, usuario(), es_admin(),
-        filtros(), datos_dimensiones() %>%
-          dplyr::distinct(CLCliNit, CliNitPpal, PerRazSoc, Asesor), directorio(),
-        asignaciones = .com_clientes(clientes(), periodo()[[2]]))
+      admin <- isTRUE(es_admin())
+      f <- if (admin) NULL else filtros()
+      if (!admin) shiny::req(!is.null(f))
+      clientes_catalogo <- if (admin) asignaciones() else catalogo_clientes()
+      base <- if (admin) hechos() else datos_dimensiones()
+      .in_catalogo(contactos(), clientes_catalogo, data.frame(), vinculos()$datos, usuario(), admin,
+        f, dplyr::distinct(base, CLCliNit, CliNitPpal, PerRazSoc, Asesor), directorio(),
+        asignaciones = asignaciones())
     })
     shiny::observeEvent(list(catalogo(), solicitud(), input$FormularioListo), {
       shiny::req(input$FormularioListo)
@@ -129,7 +140,7 @@ ConsultaIndividual <- function(id, hechos, clientes, filtros, usuario, es_admin,
       x <- .crm_unidades_sesion()
       f <- filtros()
       if (nrow(x)) x <- x[.in_linea(x$LinNegCod) %in% f$linneg &
-        x$Asesor %in% f$asesor & x$Segmento %in% f$segmento, , drop = FALSE]
+        (isTRUE(es_admin()) | x$Asesor %in% f$asesor) & x$Segmento %in% f$segmento, , drop = FALSE]
       x
     }), seleccion = shiny::reactive({
       e <- entidad(); x <- .crm_unidades_sesion()
