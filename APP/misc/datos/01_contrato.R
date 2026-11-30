@@ -128,6 +128,30 @@
   resultado
 }
 
+# Incorporar asignaciones vigentes por unidad comercial sin cambiar los hechos del maestro.
+.crm_asignaciones_vigentes <- function(datos, clientes, catalogo) {
+  campos <- c("Asesor", "Segmento", "Excluir")
+  claves <- c("CliNitPpal", "LinNegCod", "FecProceso")
+  if (all(claves %in% names(clientes))) {
+    linea <- as.character(clientes$LinNegCod)
+    linea[linea %in% "20000"] <- "21000"
+    nit <- .crm_id_texto(clientes$CliNitPpal)
+    fecha <- as.POSIXct(clientes$FecProceso)
+    validas <- which(!is.na(nit) & linea %in% c("10000", "21000") & !is.na(fecha))
+    orden <- validas[order(fecha[validas], validas, decreasing = TRUE)]
+    llave <- paste(nit[orden], linea[orden])
+    indice <- orden[match(paste(.crm_id_texto(datos$CliNitPpal), datos$LinNegCod), llave)]
+    filas <- which(!is.na(indice))
+    for (campo in intersect(campos, names(clientes))) {
+      valor <- trimws(as.character(clientes[[campo]][indice[filas]]))
+      defecto <- if (campo == "Excluir") "NO" else "SIN DATO"
+      datos[[campo]][filas] <- ifelse(is.na(valor) | !nzchar(valor), defecto, valor)
+    }
+  }
+  datos$Asesor <- .admon_asesor_codigo(datos$Asesor, catalogo)
+  datos
+}
+
 # Detalle operativo independiente de las filas mensuales del PyG ----
 .crm_preparar_operaciones <- function(operaciones, pedidos, facturacion, productos) {
   .crm_validar_clave(pedidos, c("PdcCod", "PdcLin"), "ped")

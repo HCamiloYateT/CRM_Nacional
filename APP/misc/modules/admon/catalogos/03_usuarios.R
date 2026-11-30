@@ -3,7 +3,10 @@ AdministrarUsuariosUI <- function(id) {
   ns <- shiny::NS(id)
   racafeForms::racafeForm(
     size = "compact", variant = "plain",
-    gt::gt_output(ns("usuarios")),
+    shiny::tags$div(class = "row",
+      shiny::tags$div(class = "col-12 col-xl-8 mb-3",
+        shiny::tags$div(class = "font-weight-bold mb-1", "Usuarios CRM"),
+        shiny::tags$div(style = "max-height:65vh;overflow:auto;", gt::gt_output(ns("usuarios"))))),
     racafeForms::racafeFormFooter(
       racafeForms::racafeButton("aplicar", "Aplicar cambios", icon = "floppy-disk",
                                 variant = "primary", size = "xs", ns = ns), align = "right"
@@ -43,8 +46,12 @@ AdministrarUsuarios <- function(id, pedidos, usuario, es_admin) {
     }
 
     .boton <- function(clave, tipo, titulo, icono) {
-      shiny::tags$button(type = "button", class = "btn btn-light btn-xs", title = titulo,
-        `aria-label` = paste(titulo, clave), onclick = .evento(clave, tipo), shiny::icon(icono))
+      shiny::tagAppendAttributes(
+        racafeForms::racafeButton(paste(clave, tipo, sep = "_"), label = NULL, icon = icono,
+          variant = "secondary", size = "xxs", title = titulo, ns = ns),
+        onclick = .evento(clave, tipo),
+        style = paste0("height:19px!important;min-height:19px!important;",
+                       "min-width:19px!important;padding:0 3px!important;margin:0 1px!important;"))
     }
 
     output$usuarios <- gt::render_gt({
@@ -75,10 +82,7 @@ AdministrarUsuarios <- function(id, pedidos, usuario, es_admin) {
               if (i < length(x)) .boton(clave, "bajar", "Bajar", "arrow-down"))))
           })
         }) |>
-        racafeShiny::gt_minimal_style() |>
-        gt::tab_options(table.width = gt::pct(100), container.width = gt::pct(100),
-          table.font.size = gt::px(10), data_row.padding = gt::px(1), column_labels.padding = gt::px(2),
-          table_body.hlines.style = "none", table_body.vlines.style = "none")
+        .admon_tabla_estilo()
     })
 
     shiny::observeEvent(input$accion, {

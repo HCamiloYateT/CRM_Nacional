@@ -17,7 +17,7 @@ EscalasComercialesUI <- function(id) {
   racafeForms::racafeForm(size = "compact", variant = "plain",
     .crm_select("dimension", "Dimensión", choices = stats::setNames(names(.esc_dimensiones), .esc_dimensiones),
                 selected = names(.esc_dimensiones)[[1]], ns = ns),
-    gt::gt_output(ns("escalas")),
+    shiny::tags$div(class = "row", shiny::column(4, gt::gt_output(ns("escalas")))),
     racafeForms::racafeFormFooter(
       racafeForms::racafeButtonSave("guardar", "Guardar colores", size = "xs", ns = ns), align = "right"))
 }
@@ -54,8 +54,7 @@ EscalasComerciales <- function(id, es_admin) {
               style = "width:32px;height:22px;padding:0;border:1px solid #adb5bd;", onchange = js)))
           })
         }) |>
-        racafeShiny::gt_minimal_style() |>
-        gt::tab_options(table.width = gt::pct(100), table.font.size = gt::px(10), data_row.padding = gt::px(1))
+        .admon_tabla_estilo()
     })
     shiny::observeEvent(input$color, {
       shiny::req(isTRUE(es_admin()))

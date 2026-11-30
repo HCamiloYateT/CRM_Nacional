@@ -51,6 +51,8 @@ Filtros <- function(id, usuario, es_admin, dat) {
     filtros_aplicados_rv <- reactiveVal(NULL)
     inicializado <- reactiveVal(FALSE)
     asesores_permitidos <- reactiveVal(NULL)
+    categorias_disponibles <- reactiveVal(character())
+    productos_disponibles <- reactiveVal(character())
     catalogos_r <- ChoicesReactivos()
     catalogos_rv <- reactive({
       catalogos <- catalogos_r()
@@ -75,7 +77,10 @@ Filtros <- function(id, usuario, es_admin, dat) {
       if ("FUERA DE NORMA" %in% categorias) categorias <- unique(c(categorias, "BLEND"))
       list(periodo = input$FT_Periodo, fecha = as.Date(input$FT_Fecha), sin_factura = isTRUE(input$FT_Fechas),
            asesor = intersect(as.character(input$FT_Asesor), asesores_permitidos()), linneg = input$FT_LinNeg,
-           segmento = input$FT_Segmento, categoria = categorias, producto = input$FT_Producto)
+           segmento = input$FT_Segmento, categoria = categorias, producto = input$FT_Producto,
+           producto_restringido = !length(input$FT_Categoria) || !length(input$FT_Producto) ||
+             !all(categorias_disponibles() %in% categorias) ||
+             !all(productos_disponibles() %in% input$FT_Producto))
     }
     
     # Reactivos ----
@@ -137,6 +142,7 @@ Filtros <- function(id, usuario, es_admin, dat) {
       # Conservar categorías presentes en los hechos, incluido PyG sin marca o empaque.
       observadas <- disponibles() %>% filter(CLLinNegNo %in% lineas) %>% pull(Categoria)
       categorias <- .filtros_choices(c(categorias, observadas))
+      categorias_disponibles(unname(categorias))
       actualizar("FT_Categoria", categorias, .crm_seleccion_opciones(input, session, "FT_Categoria", categorias))
     }, ignoreNULL = FALSE)
     
@@ -153,13 +159,18 @@ Filtros <- function(id, usuario, es_admin, dat) {
       observados <- disponibles() %>%
         filter(CLLinNegNo %in% lineas, Categoria %in% categorias) %>% pull(Producto)
       productos <- .filtros_choices(c(productos, observados))
+      productos_disponibles(unname(productos))
       actualizar("FT_Producto", productos, .crm_seleccion_opciones(input, session, "FT_Producto", productos))
     }, ignoreNULL = FALSE)
     
-    observeEvent(list(input$FT_Producto, input$FT_Asesor, input$FT_Fecha, asesores_permitidos()), {
+    observeEvent(list(input$FT_Producto, input$FT_Asesor, input$FT_Fecha, input$FT_LinNeg,
+      input$FT_Segmento, input$FT_Categoria, asesores_permitidos()), {
       req(!is.null(asesores_permitidos()))
       if (!inicializado() && length(input$FT_Producto) && length(input$FT_Fecha) == 2L &&
-          (length(input$FT_Asesor) || !length(asesores_permitidos()))) {
+          length(input$FT_LinNeg) && length(input$FT_Segmento) && length(input$FT_Categoria) &&
+          setequal(input$FT_Categoria, categorias_disponibles()) &&
+          setequal(input$FT_Producto, productos_disponibles()) &&
+          setequal(input$FT_Asesor, asesores_permitidos())) {
         filtros_aplicados_rv(capturar())
         inicializado(TRUE)
       }
@@ -174,6 +185,7 @@ Filtros <- function(id, usuario, es_admin, dat) {
         return(invisible(NULL))
       }
       filtros_aplicados_rv(capturar())
+      inicializado(TRUE)
     })
     
     # Retorno ----
