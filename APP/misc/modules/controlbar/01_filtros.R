@@ -50,9 +50,10 @@ Filtros <- function(id, usuario, es_admin, dat) {
     # Constantes ----
     filtros_aplicados_rv <- reactiveVal(NULL)
     inicializado <- reactiveVal(FALSE)
-    asesores_permitidos <- reactiveVal(character(0))
-    catalogos_rv <- reactiveVal({
-      catalogos <- Choices()
+    asesores_permitidos <- reactiveVal(NULL)
+    catalogos_r <- ChoicesReactivos()
+    catalogos_rv <- reactive({
+      catalogos <- catalogos_r()
       if (is.null(attr(catalogos, "relaciones"))) {
         .admon_choices_migrar_relaciones()
         catalogos <- Choices()
@@ -73,7 +74,7 @@ Filtros <- function(id, usuario, es_admin, dat) {
       categorias <- input$FT_Categoria %||% character(0)
       if ("FUERA DE NORMA" %in% categorias) categorias <- unique(c(categorias, "BLEND"))
       list(periodo = input$FT_Periodo, fecha = as.Date(input$FT_Fecha), sin_factura = isTRUE(input$FT_Fechas),
-           asesor = intersect(input$FT_Asesor, asesores_permitidos()), linneg = input$FT_LinNeg,
+           asesor = intersect(as.character(input$FT_Asesor), asesores_permitidos()), linneg = input$FT_LinNeg,
            segmento = input$FT_Segmento, categoria = categorias, producto = input$FT_Producto)
     }
     
@@ -83,11 +84,14 @@ Filtros <- function(id, usuario, es_admin, dat) {
       req(is.data.frame(x))
       validate(need(all(c("Asesor", "Segmento", "CLLinNegNo", "Categoria", "Producto", "FecFact") %in% names(x)),
                     "Faltan columnas requeridas para los filtros"))
-      x %>% mutate(across(c(Asesor, Segmento, CLLinNegNo, Categoria, Producto),
-                          ~ tidyr::replace_na(trimws(as.character(.x)), "SIN DATO")))
+      x %>% distinct(Segmento, CLLinNegNo, Categoria, Producto)
+    })
+    rango_facturado <- reactive({
+      fechas <- as.Date(dat()$FecFact)
+      if (any(!is.na(fechas))) range(fechas, na.rm = TRUE) else NULL
     })
     
-    observeEvent(list(disponibles(), usuario(), es_admin()), {
+    observeEvent(list(disponibles(), catalogos_rv(), rango_facturado(), usuario(), es_admin()), {
       x <- disponibles()
       catalogos <- catalogos_rv()
       personas <- .filtros_choices(catalogos$personas, FALSE)
@@ -95,6 +99,12 @@ Filtros <- function(id, usuario, es_admin, dat) {
       cuenta <- toupper(trimws(as.character(usuario())))
       permitidos <- if (autorizado) personas else {
         personas[personas %in% cuenta]
+      }
+      anteriores <- asesores_permitidos()
+      aplicados <- filtros_aplicados_rv()
+      if (!is.null(aplicados) && !is.null(anteriores) && setequal(aplicados$asesor, anteriores)) {
+        aplicados$asesor <- unname(permitidos)
+        filtros_aplicados_rv(aplicados)
       }
       asesores_permitidos(permitidos)
       seleccion <- if (autorizado) {
@@ -106,8 +116,7 @@ Filtros <- function(id, usuario, es_admin, dat) {
       lineas <- .filtros_choices(catalogos$linneg, incluir_sin_dato = FALSE)
       actualizar("FT_Segmento", segmentos, .crm_seleccion_opciones(input, session, "FT_Segmento", segmentos))
       actualizar("FT_LinNeg", lineas, .crm_seleccion_opciones(input, session, "FT_LinNeg", lineas))
-      fechas <- as.Date(x$FecFact)
-      fechas <- fechas[!is.na(fechas)]
+      fechas <- rango_facturado()
       if (length(fechas)) {
         minimo <- min(fechas)
         maximo <- max(Sys.Date(), max(fechas))
@@ -147,14 +156,17 @@ Filtros <- function(id, usuario, es_admin, dat) {
       actualizar("FT_Producto", productos, .crm_seleccion_opciones(input, session, "FT_Producto", productos))
     }, ignoreNULL = FALSE)
     
-    observeEvent(list(input$FT_Producto, input$FT_Asesor, input$FT_Fecha), {
-      if (!inicializado() && length(input$FT_Producto) && length(input$FT_Asesor) && length(input$FT_Fecha) == 2L) {
+    observeEvent(list(input$FT_Producto, input$FT_Asesor, input$FT_Fecha, asesores_permitidos()), {
+      req(!is.null(asesores_permitidos()))
+      if (!inicializado() && length(input$FT_Producto) && length(input$FT_Fecha) == 2L &&
+          (length(input$FT_Asesor) || !length(asesores_permitidos()))) {
         filtros_aplicados_rv(capturar())
         inicializado(TRUE)
       }
     }, ignoreNULL = FALSE)
     
     observeEvent(input$FT_Aplicar, {
+      req(!is.null(asesores_permitidos()))
       if (length(input$FT_Fecha) != 2L || anyNA(input$FT_Fecha)) {
         racafeForms::racafeShowValidation(session, racafeForms::racafeValidateForm(
           input, list(FT_Fecha = list(label = "Fecha de Factura", required = TRUE, kind = "range")),
@@ -165,6 +177,11 @@ Filtros <- function(id, usuario, es_admin, dat) {
     })
     
     # Retorno ----
-    filtros_aplicados_rv
+    reactive({
+      f <- filtros_aplicados_rv()
+      if (is.null(f)) return(NULL)
+      f$asesor <- intersect(f$asesor, asesores_permitidos())
+      f
+    })
   })
 }

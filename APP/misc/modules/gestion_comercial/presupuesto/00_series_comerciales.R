@@ -10,7 +10,8 @@
   p <- presupuesto[match(meses, as.Date(presupuesto$Mes)), , drop = FALSE]
   plan <- p[[if (medida == "Sacos") "PptoSacos" else "PptoMargen"]]
   if (any(!is.finite(plan)) || any(plan < 0)) stop("El ritmo requiere doce presupuestos mensuales válidos.")
-  x <- .crm_capa_ejecucion(maestro)
+  campos <- c("FechaAnalitica", "EstadoEjecucion", "SacosAnaliticos70", "MargenAnalitico")
+  x <- if (all(campos %in% names(maestro))) maestro else .crm_capa_ejecucion(maestro)
   if ("IdRegistroCRM" %in% names(x) && anyDuplicated(x$IdRegistroCRM[!is.na(x$IdRegistroCRM)])) {
     stop("El maestro contiene hechos duplicados; no se construye una ejecución duplicada.")
   }

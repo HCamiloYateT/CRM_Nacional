@@ -115,6 +115,7 @@
       SegmentoRacafe = ifelse(SegmentoRacafe %in% c(NA_character_, "", "SIN DATO") & !is.na(FecFact),
                               "CLIENTE", SegmentoRacafe),
       SegmentoRacafe = ifelse(SegmentoRacafe %in% c(NA_character_, ""), "SIN DATO", SegmentoRacafe),
+      Asesor = toupper(trimws(as.character(Asesor))),
       dplyr::across(c(Asesor, CLLinNegNo, Categoria, Producto),
                     ~ ifelse(.x %in% c(NA_character_, ""), "SIN DATO", .x))
     )

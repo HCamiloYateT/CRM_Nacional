@@ -853,11 +853,13 @@ margenes_pyg <- racafeBD::CargarDatos("CRMNALMARLOT") %>%
   .normalizar_base_margen() %>%
   mutate(
     FECFACTURA = as.Date(FECFACTURA),
-    FecMes = floor_date(FECFACTURA, unit = "month")
+    FecMes = floor_date(FECFACTURA, unit = "month"),
+    LINNEG = .convertir_numero_margen(LINNEG),
+    LINNEG = if_else(LINNEG == 20000, 21000, LINNEG)
   ) %>%
   filter(
     !is.na(FECFACTURA),
-    !is.na(FecMes)
+    !is.na(FecMes), LINNEG %in% c(10000, 21000)
   ) %>%
   .asegurar_columnas(
     c(
@@ -911,9 +913,11 @@ personas <- racafeBD::CargarDatos("CRMNALCLIENTE") %>%
     FecProceso = as.Date(FecProceso),
     FecMes = .fecha_mes_estado(FecProceso),
     LinNegCod = as.numeric(LinNegCod),
+    LinNegCod = if_else(LinNegCod == 20000, 21000, LinNegCod),
     CLCliNit = as.numeric(CLCliNit),
     CliNitPpal = as.numeric(CliNitPpal)
-  )
+  ) %>%
+  filter(LinNegCod %in% c(10000, 21000))
 
 local_hist <- racafeBD::CargarDatos("CRMNALLOCAL") %>%
   mutate(
@@ -1044,7 +1048,8 @@ ped <- racafeBD::ConsultaSistema(
            LEFT JOIN NUNIMEDI um ON pd.UMeCod = um.UMeCod
            WHERE pd.CiaCod = 10
              AND pd.CliNit <> 32
-             AND pd.PdcVtaNal = 1")
+             AND pd.PdcVtaNal = 1
+             AND p1.LinNegCod IN (10000, 20000, 21000)")
 ) %>%
   mutate(
     PdcFecCre = as.Date(PdcFecCre),
@@ -1105,8 +1110,10 @@ lotes_raw <- .cargar_lotes_incremental(
     CLPdcLin = as.numeric(CLPdcLin),
     CLCliNit = as.numeric(CLCliNit),
     LinNegCod = if_else(as.numeric(LinNegCod) == 20000, 21000, as.numeric(LinNegCod)),
+    CLLinNegCo = LinNegCod,
     LinProCod = as.numeric(LinProCod)
-  )
+  ) %>%
+  filter(LinNegCod %in% c(10000, 21000))
 
 # Facturacion: query completa garantiza un registro por lote (no particionar)
 # La misma consulta completa abastece saldos de vida del lote y el periodo financiero.
@@ -2029,8 +2036,10 @@ segmentos_raw <- racafeBD::CargarDatos("CRMNALSEGR") %>%
     FecProceso = as.Date(FecProceso),
     FecMes = .fecha_mes_estado(FecProceso),
     CliNitPpal = as.numeric(CliNitPpal),
-    LinNegCod = as.numeric(LinNegCod)
-  )
+    LinNegCod = as.numeric(LinNegCod),
+    LinNegCod = if_else(LinNegCod == 20000, 21000, LinNegCod)
+  ) %>%
+  filter(LinNegCod %in% c(10000, 21000))
 
 segmentos_hist_mes <- segmentos_raw %>%
   arrange(FecProceso) %>%
@@ -2531,7 +2540,7 @@ saveRDS(lotes_raw, ruta_lotes_cache)
 
 # HOMOLOGACIONES ----
 lin_neg <- racafeBD::ConsultaSistema(
-  "syscafe", "SELECT LinNegCod, LinNegNom AS LinNeg FROM NLINEANE WHERE CiaCod = 10"
+  "syscafe", "SELECT LinNegCod, LinNegNom AS LinNeg FROM NLINEANE WHERE CiaCod = 10 AND LinNegCod IN (10000, 21000)"
 ) %>% distinct(LinNegCod, .keep_all = TRUE)
 
 lin_pro <- racafeBD::ConsultaSistema(
@@ -2843,6 +2852,10 @@ if (nrow(crm_maestro) != nrow(data_crm)) {
 if (any(crm_maestro$EstadoFinanciero == "CERRADO" &
         crm_maestro$FuenteFinanciera != "CRMNALMARLOT", na.rm = TRUE)) {
   stop("crm_maestro: existen registros cerrados sin fuente CRMNALMARLOT")
+}
+
+if (any(!crm_maestro$LinNegCod %in% c(10000, 21000))) {
+  stop("crm_maestro: solo se admiten las líneas de negocio 10000 y 21000")
 }
 
 control_maestro <- crm_maestro %>%

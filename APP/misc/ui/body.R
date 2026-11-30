@@ -58,7 +58,6 @@ body <- bs4DashBody(
     bs4TabItem(tabName = "AD_Catalogos", uiOutput("ui_AD_Administrar")),
 
     bs4TabItem(tabName = "AD_Transversales", uiOutput("ui_AD_Transversales")),
-    bs4TabItem(tabName = "AD_Escalas", uiOutput("ui_AD_Escalas")),
     # Consulta Individual ----
     bs4TabItem(tabName = "IN_Consulta", uiOutput("ui_IN_Consulta"))
   )

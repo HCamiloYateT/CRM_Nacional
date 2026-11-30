@@ -33,19 +33,18 @@ server <- function(input, output, session) {
       "Administrar", icon = icon("user-shield"),
       bs4Dash::bs4SidebarMenuSubItem(
         "Catálogos", tabName = "AD_Catalogos", icon = icon("list")),
-      bs4Dash::bs4SidebarMenuSubItem("Escalas y etapas", tabName = "AD_Escalas", icon = icon("palette")),
       bs4Dash::bs4SidebarMenuSubItem("Módulos transversales", tabName = "AD_Transversales", icon = icon("cubes"))
     )
   })
 
   observeEvent(input$menu_principal, {
-    if (isTRUE(input$menu_principal %in% c("AD_Catalogos", "AD_Escalas", "AD_Transversales")) &&
+    if (isTRUE(input$menu_principal %in% c("AD_Catalogos", "AD_Transversales")) &&
         !isTRUE(es_admin())) {
       bs4Dash::updateTabItems(session, "menu_principal", selected = "GE_Resumen")
     }
   }, ignoreInit = FALSE)
 
-  filtros <- Filtros("Filtros", usuario, es_admin, dat = data_c)
+  filtros <- Filtros("Filtros", usuario, es_admin, dat = maestro_base_comercial)
   
   # Una exportación compartida por proceso alimenta las sesiones sin releer SQL.
   ruta_exportacion <- file.path(.ruta_app, "data", "data.RData")
@@ -60,21 +59,29 @@ server <- function(input, output, session) {
   session$userData$fuentes_etl <- reactive(exportacion_rv()$homologaciones$fuentes_consulta)
 
   # Base completa, selección comercial y selección temporal: una sola transformación por capa.
-  data_c <- reactive({
+  maestro_base_comercial <- reactive({
     h <- exportacion_rv()
     x <- .crm_medir("transformacion:base_comercial", .crm_base_compartida(h$crm_maestro, productos_cache(),
       h$segmentaciones_actual, h$ord_cmp))
     attr(x, "facturas_detalle") <- h$homologaciones$facturas_detalle
     x
   })
-  maestro_base_comercial <- data_c
+  data_c <- reactive({
+    asesores <- filtros_asesores()
+    req(!is.null(asesores))
+    x <- maestro_base_comercial()
+    filas <- x$Asesor %in% asesores
+    if (all(filas)) x else x[filas, , drop = FALSE]
+  })
   data_facturada <- reactive(data_c() %>% dplyr::filter(EstadoFinanciero != "PROYECTADO"))
 
   # Cambiar fechas no invalida la selección de asesor, segmento, línea y productos.
   filtros_dimensiones <- reactiveVal(NULL)
+  filtros_asesores <- reactiveVal(NULL)
   observeEvent(filtros(), {
     f <- filtros()
     req(!is.null(f))
+    filtros_asesores(f$asesor)
     filtros_dimensiones(f[c("asesor", "segmento", "linneg", "categoria", "producto")])
   }, priority = 100)
   data_t <- reactive({
@@ -247,6 +254,7 @@ server <- function(input, output, session) {
     cuenta <- .admon_usuario_codigo(usuario())
     grupos <- stringr::str_to_upper(stringr::str_trim(grupo()))
     mostrar_codigo <- identical(cuenta, "HCYATE") || any(grupos %in% c("ANALÍTICA", "ANALITICA"))
+    .admon_usuarios_actualizacion()
     ficha <- .admon_usuario_datos(cuenta)
     texto <- if (!mostrar_codigo && nrow(ficha)) ficha$nombre[[1]] else cuenta
     color <- if (!mostrar_codigo && nrow(ficha)) ficha$color[[1]] else "#999999"
@@ -372,11 +380,12 @@ server <- function(input, output, session) {
 
   ## Body ----
   # Fuentes del resumen disponibles antes de abrir sus pestañas ----
-  presupuesto_mod <- Presupuesto("GC_Presupuesto_mod", dat = data_facturada, maestro = maestro_base_comercial,
+  presupuesto_mod <- Presupuesto("GC_Presupuesto_mod", dat = data_facturada, maestro = data_t,
     clientes_raw = clientes_raw_cache, filtros = filtros,
     margenes_pyg = reactive(exportacion_rv()$homologaciones$margenes_pyg))
   validacion_mod <- isolate(ValidacionFinanciera(id = "ValidacionFinanciera", filtros = filtros,
-    dat = data_facturada, fact = reactive(exportacion_rv()$homologaciones$facturacion),
+    dat = reactive(dplyr::filter(maestro_base_comercial(), EstadoFinanciero != "PROYECTADO")),
+    fact = reactive(exportacion_rv()$homologaciones$facturacion),
     margenes_pyg = reactive(exportacion_rv()$homologaciones$margenes_pyg),
     nit_ppal = reactive(exportacion_rv()$homologaciones$nit_principal),
     clientes_snap = reactive(exportacion_rv()$homologaciones$clientes),
@@ -603,12 +612,6 @@ server <- function(input, output, session) {
     req(isTRUE(es_admin()))
     ModulosTransversales("Transversales", usuario, es_admin, maestro_comercial, datos_unidades)
   })
-  CargarTabUnaVez("AD_Escalas", "ui_AD_Escalas", function() {
-    req(isTRUE(es_admin())); EscalasComercialesUI("Escalas")
-  }, function() {
-    req(isTRUE(es_admin())); EscalasComerciales("Escalas", es_admin)
-  })
-
   ### Consulta Individual ----
   CargarTabUnaVez("IN_Consulta", "ui_IN_Consulta", function() ConsultaIndividualUI("ConsultaIndividual"),
     function() ConsultaIndividual("ConsultaIndividual", maestro_base_comercial, clientes_raw_cache, filtros,

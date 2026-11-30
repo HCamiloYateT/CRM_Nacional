@@ -69,8 +69,8 @@
   if (!is.data.frame(datos) || !all(basicas %in% names(datos))) {
     stop("El catálogo de usuarios CRM tiene un formato incompatible.", call. = FALSE)
   }
-  if (!"orden" %in% names(datos)) datos$orden <- NA_integer_
-  if (!"color" %in% names(datos)) datos$color <- "#6C757D"
+  if (!"orden" %in% names(datos)) datos$orden <- rep(NA_integer_, nrow(datos))
+  if (!"color" %in% names(datos)) datos$color <- rep("#6C757D", nrow(datos))
   requeridas <- c(basicas, "orden", "color")
   datos <- datos[, requeridas, drop = FALSE]
   datos$usuario <- .admon_usuario_codigo(datos$usuario)
@@ -138,11 +138,10 @@
         rep(as.Date(NA), length(usuarios))
       }
       observados <- unique(usuarios)
-      fechas <- vapply(observados, function(clave) {
-        valores <- fechas_pedido[usuarios == clave & !is.na(fechas_pedido)]
-        if (length(valores)) as.numeric(max(valores)) else NA_real_
-      }, numeric(1))
-      fechas <- as.Date(fechas, origin = "1970-01-01")
+      con_fecha <- !is.na(fechas_pedido)
+      por_usuario <- split(as.numeric(fechas_pedido[con_fecha]), usuarios[con_fecha])
+      maximas <- vapply(por_usuario, max, numeric(1))
+      fechas <- as.Date(unname(maximas[match(observados, names(maximas))]), origin = "1970-01-01")
     }
   }
   faltantes <- setdiff(observados, catalogo$usuario)
@@ -161,8 +160,7 @@
 
 .admon_usuarios_choices <- function() {
   catalogo <- .admon_usuarios_filas(incluir_inactivos = FALSE)
-  etiquetas <- paste0(catalogo$nombre, " (", catalogo$usuario, ")")
-  stats::setNames(catalogo$usuario, etiquetas)
+  stats::setNames(catalogo$usuario, catalogo$nombre)
 }
 
 .admon_usuarios_choices_codigos <- function(codigos, incluir_inactivos = TRUE) {
@@ -171,7 +169,7 @@
   catalogo <- .admon_usuarios_filas(incluir_inactivos = incluir_inactivos)
   nombres <- catalogo$nombre[match(codigos, catalogo$usuario)]
   nombres[is.na(nombres) | !nzchar(nombres)] <- codigos[is.na(nombres) | !nzchar(nombres)]
-  stats::setNames(codigos, paste0(nombres, " (", codigos, ")"))
+  stats::setNames(codigos, nombres)
 }
 
 .admon_usuario_datos <- function(usuario, incluir_inactivos = TRUE) {
@@ -230,38 +228,13 @@
   datos
 }
 
-.admon_usuario_guardar <- function(usuario, nombre, correo, vigente, color, posicion, origen, pedidos) {
-  usuario <- .admon_usuario_codigo(usuario)
-  fila <- .admon_usuarios_validar(data.frame(
-    usuario = usuario, nombre = nombre, correo = correo, vigente = isTRUE(vigente), orden = NA_integer_,
-    color = color, stringsAsFactors = FALSE
-  ))
+.admon_usuarios_guardar_cambios <- function(datos, origen) {
+  columnas <- names(.admon_usuarios_vacio())
   .admon_usuarios_bloqueo(function() {
-    actuales <- .admon_usuarios_leer_guardados()
-    registrado <- actuales[actuales$usuario == usuario, , drop = FALSE]
-    rownames(registrado) <- NULL
-    rownames(origen) <- NULL
-    if (!identical(registrado, origen)) {
-      stop("El usuario cambió en otra sesión. Vuelva a seleccionarlo.", call. = FALSE)
+    if (!identical(.admon_usuarios_leer_guardados(), origen)) {
+      stop("El catálogo cambió en otra sesión. Recargue antes de aplicar sus cambios.", call. = FALSE)
     }
-    filas <- .admon_usuarios_filas(pedidos, incluir_inactivos = TRUE, guardados = actuales)
-    indice <- match(usuario, filas$usuario)
-    if (is.na(indice)) stop("El usuario ya no está disponible en el catálogo.", call. = FALSE)
-    filas[indice, c("nombre", "correo", "vigente", "color")] <- fila[c("nombre", "correo", "vigente", "color")]
-    filas <- .admon_usuarios_ordenar(filas, usuario, posicion)
-    .admon_usuarios_persistir(filas[c("usuario", "nombre", "correo", "vigente", "orden", "color")])
-  })
-}
-
-.admon_usuario_mover <- function(usuario, paso, pedidos) {
-  usuario <- .admon_usuario_codigo(usuario)
-  .admon_usuarios_bloqueo(function() {
-    filas <- .admon_usuarios_filas(pedidos, incluir_inactivos = TRUE)
-    posicion <- match(usuario, filas$usuario)
-    destino <- posicion + paso
-    if (is.na(posicion) || !destino %in% seq_len(nrow(filas))) return(invisible(FALSE))
-    filas <- .admon_usuarios_ordenar(filas, usuario, destino)
-    .admon_usuarios_persistir(filas[c("usuario", "nombre", "correo", "vigente", "orden", "color")])
+    .admon_usuarios_persistir(datos[columnas])
   })
 }
 
