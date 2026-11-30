@@ -172,6 +172,17 @@
   stats::setNames(codigos, nombres)
 }
 
+# Resolver asignaciones históricas guardadas con el nombre de la persona.
+.admon_asesor_codigo <- function(x, catalogo) {
+  codigo <- .admon_usuario_codigo(x)
+  nombres <- .admon_usuario_codigo(catalogo$nombre)
+  unicos <- !duplicated(nombres) & !duplicated(nombres, fromLast = TRUE)
+  indice <- match(codigo, nombres[unicos])
+  resolver <- !is.na(indice) & !codigo %in% catalogo$usuario
+  codigo[resolver] <- catalogo$usuario[unicos][indice[resolver]]
+  codigo
+}
+
 .admon_usuario_datos <- function(usuario, incluir_inactivos = TRUE) {
   catalogo <- .admon_usuarios_filas(incluir_inactivos = incluir_inactivos)
   catalogo[catalogo$usuario == .admon_usuario_codigo(usuario), , drop = FALSE]

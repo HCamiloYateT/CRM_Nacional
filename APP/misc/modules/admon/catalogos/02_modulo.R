@@ -1,3 +1,23 @@
+# Estilo común para las tablas de administración ----
+.admon_tabla_estilo <- function(tabla) {
+  tabla |>
+    racafeShiny::gt_minimal_style() |>
+    gt::tab_options(table.width = gt::pct(100),
+                    container.width = gt::pct(100),
+                    table.font.size = gt::px(10),
+                    data_row.padding = gt::px(1),
+                    column_labels.padding = gt::px(2),
+                    table.border.top.style = "none",
+                    table.border.bottom.style = "none",
+                    table_body.hlines.style = "none",
+                    table_body.vlines.style = "none",
+                    column_labels.border.top.style = "none",
+                    column_labels.border.bottom.style = "solid",
+                    row.striping.include_table_body = FALSE,
+                    table.background.color = "transparent",
+                    column_labels.background.color = "transparent")
+}
+
 # Modulo ----
 AdministrarCatalogosUI <- function(id) {
   ns <- shiny::NS(id)
@@ -297,21 +317,7 @@ AdministrarCatalogos <- function(id, usuario, grupo, es_admin, pedidos) {
               style = "width:32px;height:22px;padding:0;border:1px solid #adb5bd;", onchange = js)))
           })
         }) |>
-        racafeShiny::gt_minimal_style() |>
-        gt::tab_options(table.width = gt::pct(100),
-                        container.width = gt::pct(100),
-                        table.font.size = gt::px(10),
-                        data_row.padding = gt::px(1),
-                        column_labels.padding = gt::px(2),
-                        table.border.top.style = "none",
-                        table.border.bottom.style = "none",
-                        table_body.hlines.style = "none",
-                        table_body.vlines.style = "none",
-                        column_labels.border.top.style = "none",
-                        column_labels.border.bottom.style = "solid",
-                        row.striping.include_table_body = FALSE,
-                        table.background.color = "transparent",
-                        column_labels.background.color = "transparent")
+        .admon_tabla_estilo()
     }
     
     .footer_nivel <- function(nivel) {

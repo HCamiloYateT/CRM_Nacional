@@ -278,16 +278,14 @@
   racafeForms::racafeSelectSelection(input, session, id, choices)
 }
 
-# Un único preloader de racafeShiny, también para cambios de filtros y navegación ----
+# Preloader para acciones explícitas de carga y cálculo ----
 .crm_loader_ui <- function(show_logo = TRUE) {
-  racafeShiny::racafeLoaderUI(startup = FALSE, busy = TRUE, show_logo = show_logo,
+  racafeShiny::racafeLoaderUI(startup = FALSE, busy = FALSE, show_logo = show_logo,
       triggers = c(calculando = "ConsultaIndividual-aplicar_precio", calculando = "ConsultaIndividualModal-aplicar_precio",
-        calculando = "crm_recalcular", actualizar = "FT_Actualizar", actualizar = "ind_kpis-actualizar",
+        actualizar = "FT_Actualizar", actualizar = "ind_kpis-actualizar",
         consultar = "Tareas-actualizar", consultar = "Oportunidades-actualizar",
         calculando = "Calculadora-pesos-Calcular", calculando = "Calculadora-dolares-Calcular",
-        calculando = "Calculadora-coproductos-Calcular", calculando = "MarketBasket-analizar"),
-      input_scope = ".rf-form,.rf-field,.form-group,.tabbable,.main-sidebar,.control-sidebar",
-      confirm_input = "crm_recalcular")
+        calculando = "Calculadora-coproductos-Calcular", calculando = "MarketBasket-analizar"))
 }
 
 # Adaptar notas de componentes anteriores sin duplicar su lógica ni cambiar sus IDs ----
@@ -329,10 +327,6 @@
   }
   racafeModulos::TablaReactable2(id = id, data = fuente, ..., footer = NULL, mostrar_nota = FALSE,
     sortable = sortable, modo_seleccion = modo_seleccion, modal_footer = NULL, modal_contenido_fn = contenido)
-}
-
-.crm_iniciar_loader <- function(input) {
-  shiny::observeEvent(input$crm_recalcular, { invisible(NULL) }, ignoreInit = FALSE)
 }
 
 # Altura legible incluso en los gráficos que antes usaban una imagen estática ----

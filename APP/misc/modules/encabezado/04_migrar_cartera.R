@@ -1,15 +1,15 @@
 # Migrar Cartera ----
-MigrarCarteraUI <- function(ns) {
+MigrarCarteraUI <- function(ns, origen, destino) {
   racafeShiny::racafeOverlayLoader("migracion_loader", ns = ns, triggers = "confirm_migracion",
     racafeForms::racafeForm(
       size = "compact", variant = "plain",
       racafeForms::racafeFormRow(
         .crm_select(
-          "frm_AsesorOrigen", "Asesor origen", choices = character(),
+          "frm_AsesorOrigen", "Asesor origen", choices = origen,
           required = TRUE, ns = ns
         ),
         .crm_select(
-          "frm_AsesorDestino", "Asesor destino", choices = character(),
+          "frm_AsesorDestino", "Asesor destino", choices = destino,
           required = TRUE, ns = ns
         )
       ),
@@ -32,15 +32,17 @@ MigrarCartera <- function(id, usr, es_admin, clientes_raw,
     ns <- session$ns
     pendiente <- shiny::reactiveVal(NULL)
     guardando <- shiny::reactiveVal(FALSE)
+    cartera_rv <- shiny::reactiveVal(NULL)
 
     # Funciones ----
     ultimo_registro <- function(base) {
       base %>%
         dplyr::mutate(FecProceso = as.POSIXct(FecProceso),
                       CLCliNit = as.character(CLCliNit),
-                      LinNegCod = as.character(LinNegCod)) %>%
+                      LinNegCod = as.character(LinNegCod),
+                      CodigoAsesor = .admon_asesor_codigo(Asesor, .admon_usuarios_filas())) %>%
         dplyr::filter(!is.na(CLCliNit), nzchar(CLCliNit),
-                      !is.na(LinNegCod), nzchar(LinNegCod)) %>%
+                      LinNegCod %in% c("10000", "20000", "21000"), !is.na(FecProceso)) %>%
         dplyr::group_by(CLCliNit, LinNegCod) %>%
         dplyr::arrange(dplyr::desc(FecProceso), .by_group = TRUE) %>%
         dplyr::slice_head(n = 1L) %>%
@@ -55,20 +57,25 @@ MigrarCartera <- function(id, usr, es_admin, clientes_raw,
 
     # Reactivos ----
     cartera_vigente <- shiny::reactive({
-      ultimo_registro(clientes_raw())
+      shiny::req(cartera_rv())
+      ultimo_registro(cartera_rv())
     })
 
     asesores_origen_r <- shiny::reactive({
-      x <- as.character(cartera_vigente()$Asesor)
-      .admon_usuarios_choices_codigos(x[!is.na(x) & nzchar(trimws(x))])
+      x <- unique(cartera_vigente()$CodigoAsesor)
+      x <- x[!is.na(x) & nzchar(x) & x != "SIN DATO"]
+      catalogo <- .admon_usuarios_filas()
+      etiquetas <- catalogo$nombre[match(x, catalogo$usuario)]
+      stats::setNames(x, dplyr::coalesce(etiquetas, x))
     })
 
-    asesores_destino_r <- shiny::reactive(Choices()$personas)
+    catalogos_r <- ChoicesReactivos()
+    asesores_destino_r <- shiny::reactive(catalogos_r()$personas)
 
     resumen_migracion_r <- shiny::reactive({
       shiny::req(input$frm_AsesorOrigen, nzchar(input$frm_AsesorOrigen))
       cartera_vigente() %>%
-        dplyr::filter(as.character(Asesor) == input$frm_AsesorOrigen)
+        dplyr::filter(CodigoAsesor == input$frm_AsesorOrigen)
     })
 
     # Outputs ----
@@ -183,9 +190,10 @@ MigrarCartera <- function(id, usr, es_admin, clientes_raw,
 
       tryCatch({
         .admon_usuario_exigir_activo(propuesta$destino)
-        actual <- ultimo_registro(racafeBD::CargarDatos("CRMNALCLIENTE"))
+        vigente <- racafeBD::CargarDatos("CRMNALCLIENTE")
+        actual <- ultimo_registro(vigente)
         base <- actual %>%
-          dplyr::filter(as.character(Asesor) == propuesta$origen)
+          dplyr::filter(CodigoAsesor == propuesta$origen)
         claves <- c("CLCliNit", "LinNegCod")
         claves_antes <- propuesta$base %>%
           dplyr::select(dplyr::all_of(claves)) %>% dplyr::distinct()
@@ -195,7 +203,8 @@ MigrarCartera <- function(id, usr, es_admin, clientes_raw,
                                          by = claves)) +
           nrow(dplyr::anti_join(claves_ahora, claves_antes, by = claves))
         if (cambios > 0L) {
-          clientes_raw(racafeBD::CargarDatos("CRMNALCLIENTE"))
+          cartera_rv(vigente)
+          clientes_raw(vigente)
           racafeForms::racafeNotify(session, "Cartera modificada",
             "La cartera cambió desde la confirmación. Revise y confirme otra vez.",
             type = "warning", duration = 8)
@@ -210,7 +219,9 @@ MigrarCartera <- function(id, usr, es_admin, clientes_raw,
           )
         if (!nrow(payload)) stop("No hay cuentas disponibles para migrar.")
         racafeBD::AgregarDatos(payload, "CRMNALCLIENTE")
-        clientes_raw(racafeBD::CargarDatos("CRMNALCLIENTE"))
+        vigente <- racafeBD::CargarDatos("CRMNALCLIENTE")
+        cartera_rv(vigente)
+        clientes_raw(vigente)
         if (is.function(on_success)) on_success()
         shiny::removeModal()
         racafeForms::racafeNotify(session, "Cartera migrada",
@@ -221,5 +232,19 @@ MigrarCartera <- function(id, usr, es_admin, clientes_raw,
           conditionMessage(e), type = "error", duration = 8)
       })
     })
+    function() {
+      pendiente(NULL)
+      tryCatch({
+        cartera_rv(racafeBD::CargarDatos("CRMNALCLIENTE"))
+        origen <- asesores_origen_r()
+        if (!length(origen)) {
+          return(racafeForms::racafeFormMessage("CRMNALCLIENTE no tiene carteras asignadas.", type = "info"))
+        }
+        MigrarCarteraUI(ns, origen, asesores_destino_r())
+      }, error = function(e) {
+        racafeForms::racafeFormMessage(paste("No se pudo cargar CRMNALCLIENTE.", conditionMessage(e)),
+                                      type = "error")
+      })
+    }
   })
 }

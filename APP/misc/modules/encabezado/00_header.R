@@ -627,7 +627,8 @@ HeaderClientesServer <- function(data_c, datos_rv, clientes_raw, usuario,
 }
 
 # Migración de Cartera ----
-HeaderMigrarCarteraServer <- function(usuario, clientes_raw, es_admin) {
+HeaderMigrarCarteraServer <- function(usuario, clientes_raw, es_admin, on_success = NULL) {
+  abrir <- MigrarCartera("MenuMigrarCartera", usuario, es_admin, clientes_raw, on_success = on_success)
   menu <- racafeModulos::MenuHeaderServer(
     id = "MenuMigrarCartera",
     items_r = shiny::reactive(data.frame(
@@ -641,13 +642,9 @@ HeaderMigrarCarteraServer <- function(usuario, clientes_raw, es_admin) {
     modal_size = "subventana2",
     modal_titulo_fn = function(sel) "Migrar cartera entre asesores",
     modal_contenido_fn = function(sel) {
-      MigrarCarteraUI(shiny::NS("MenuMigrarCartera"))
+      shiny::req(isTRUE(es_admin()))
+      shiny::isolate(abrir())
     }
-  )
-  
-  MigrarCartera(
-    id = "MenuMigrarCartera", usr = usuario,
-    es_admin = es_admin, clientes_raw = clientes_raw
   )
 
   invisible(menu)

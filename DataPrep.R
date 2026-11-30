@@ -910,7 +910,7 @@ sucs <- data.frame(
 # Snapshot completo de CRMNALCLIENTE
 personas <- racafeBD::CargarDatos("CRMNALCLIENTE") %>%
   mutate(
-    FecProceso = as.Date(FecProceso),
+    FecProceso = as.POSIXct(FecProceso),
     FecMes = .fecha_mes_estado(FecProceso),
     LinNegCod = as.numeric(LinNegCod),
     LinNegCod = if_else(LinNegCod == 20000, 21000, LinNegCod),
@@ -939,13 +939,9 @@ clientes_hist <- personas %>%
   arrange(FecMes, LinNegCod, CLCliNit)
 
 clientes_actual <- clientes_hist %>%
-  group_by(
-    LinNegCod,
-    CliNitPpal
-  ) %>%
-  filter(
-    FecMes == max(FecMes, na.rm = TRUE)
-  ) %>%
+  filter(!is.na(CliNitPpal), !is.na(FecProceso)) %>%
+  arrange(FecProceso) %>%
+  group_by(LinNegCod, CliNitPpal) %>%
   slice_tail(n = 1L) %>%
   ungroup()
 
@@ -961,12 +957,8 @@ nit_ppal <- clientes_hist %>%
   ) %>%
   distinct()
 
-cliente_actual_map <- clientes_hist %>%
-  arrange(FecProceso) %>%
-  group_by(CliNitPpal) %>%
-  slice_tail(n = 1L) %>%
-  ungroup() %>%
-  select(CliNitPpal, Asesor, Segmento, SSPpto, MNFCCPpto, NumMesesRecuperar, Excluir)
+cliente_actual_map <- clientes_actual %>%
+  select(CliNitPpal, LinNegCod, Asesor, Segmento, SSPpto, MNFCCPpto, NumMesesRecuperar, Excluir)
 
 # Datos maestros de clientes desde sistema transaccional
 creacion <- racafeBD::ConsultaSistema("syscafe", "SELECT DISTINCT PerCod, PerFecCre FROM NPERSONA")
@@ -1636,7 +1628,7 @@ if (any(abs(revision_fact_abierta$Diferencia) > 0.01)) {
 
 # Integridad de dimensiones ----
 .verificar_clave_unica(nit_ppal, "PerCod", "nit_ppal")
-.verificar_clave_unica(cliente_actual_map, "CliNitPpal", "cliente_actual_map")
+.verificar_clave_unica(cliente_actual_map, c("CliNitPpal", "LinNegCod"), "cliente_actual_map")
 .verificar_clave_unica(sucs, "SucCod", "sucs")
 .verificar_clave_unica(n_cliente, "PerCod", "n_cliente")
 .verificar_clave_unica(contactos_raw, "CliNitPpal", "contactos_raw")
@@ -1666,7 +1658,7 @@ data <- bind_rows(
   ) %>%
   left_join(
     cliente_actual_map,
-    by = "CliNitPpal"
+    by = c("CliNitPpal", "LinNegCod"), relationship = "many-to-one"
   ) %>%
   left_join(
     sucs,

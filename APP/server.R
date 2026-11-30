@@ -1,5 +1,4 @@
 server <- function(input, output, session) {
-  .crm_iniciar_loader(input)
   consulta_solicitada <- reactiveVal(NULL)
   observeEvent(session$clientData$url_search, {
     destino <- .kb_parametros_consulta(session$clientData$url_search)
@@ -44,6 +43,10 @@ server <- function(input, output, session) {
     }
   }, ignoreInit = FALSE)
 
+  catalogo_asesores <- reactive({
+    .admon_usuarios_actualizacion()
+    .admon_usuarios_filas()
+  })
   filtros <- Filtros("Filtros", usuario, es_admin, dat = maestro_base_comercial)
   
   # Una exportación compartida por proceso alimenta las sesiones sin releer SQL.
@@ -63,6 +66,7 @@ server <- function(input, output, session) {
     h <- exportacion_rv()
     x <- .crm_medir("transformacion:base_comercial", .crm_base_compartida(h$crm_maestro, productos_cache(),
       h$segmentaciones_actual, h$ord_cmp))
+    x <- .crm_asignaciones_vigentes(x, clientes_raw_cache(), catalogo_asesores())
     attr(x, "facturas_detalle") <- h$homologaciones$facturas_detalle
     x
   })
@@ -354,7 +358,7 @@ server <- function(input, output, session) {
   ### Migración de Cartera ----
   HeaderMigrarCarteraServer(
     usuario = usuario, clientes_raw = clientes_raw_cache,
-    es_admin = es_admin
+    es_admin = es_admin, on_success = function() .pr_invalidar("CRMNALCLIENTE")
   )
   
   # Archivo histórico opcional: datos locales, nunca scripts de la app anterior.
@@ -381,7 +385,7 @@ server <- function(input, output, session) {
   ## Body ----
   # Fuentes del resumen disponibles antes de abrir sus pestañas ----
   presupuesto_mod <- Presupuesto("GC_Presupuesto_mod", dat = data_facturada, maestro = data_t,
-    clientes_raw = clientes_raw_cache, filtros = filtros,
+    clientes_raw = clientes_raw_cache, filtros = filtros, catalogo_asesores = catalogo_asesores,
     margenes_pyg = reactive(exportacion_rv()$homologaciones$margenes_pyg))
   validacion_mod <- isolate(ValidacionFinanciera(id = "ValidacionFinanciera", filtros = filtros,
     dat = reactive(dplyr::filter(maestro_base_comercial(), EstadoFinanciero != "PROYECTADO")),
