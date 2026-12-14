@@ -1,53 +1,53 @@
 # Inicio: orientación comercial sin consultas ni cálculos ----
 InicioCRMUI <- function(id) {
   secciones <- list(
-    list(titulo = "GENERALIDADES", icono = "clipboard-list", texto = c(
+    list(titulo = "Generalidades", icono = "clipboard-list", texto = c(
       "Presenta una visión general del desempeño comercial y de la consistencia de la información financiera.",
       paste("El resumen ejecutivo reúne los indicadores calculados y sus accesos al detalle.",
         "Las demás vistas permiten consultar el cuadre financiero, la evolución del negocio,",
         "la composición de las ventas y los indicadores de mercado disponibles."))),
-    list(titulo = "GESTIÓN COMERCIAL", icono = "briefcase", texto = c(
+    list(titulo = "Gestión Comercial", icono = "briefcase", texto = c(
       paste("Reúne el seguimiento del presupuesto de sacos y margen, las oportunidades,",
         "los pendientes operativos, la trazabilidad de pedidos, las notas y tareas, la fidelidad y la cartera."),
       paste("Planeación distribuye los sacos pendientes de facturar según la fecha estimada de cada pedido.",
         "Distingue meses anteriores, el mes de corte, los seis siguientes y los períodos posteriores;",
         "los pedidos sin fecha se presentan por separado."))),
-    list(titulo = "PROSPECCIÓN", icono = "filter", texto = c(
+    list(titulo = "Prospección", icono = "filter", texto = c(
       paste("Organiza el seguimiento de contactos, prospectos, leads, clientes y entidades descartadas.",
         "El Kanban y las tablas permiten revisar el estado de gestión, sus antecedentes y las acciones disponibles."),
       paste("Los motivos de descarte y los cambios de etapa conservan su registro.",
         "Las vistas de conversión y potencial complementan la evaluación de las oportunidades de desarrollo."))),
-    list(titulo = "COHORTES DE CLIENTES", icono = "chart-gantt", texto = c(
+    list(titulo = "Cohortes de Clientes", icono = "chart-gantt", texto = c(
       paste("Permite observar la evolución de grupos de clientes a lo largo del tiempo mediante estados,",
         "transiciones, retención, ventas, margen y frecuencia de compra."),
       paste("La unidad comercial corresponde a la combinación de cliente y línea de negocio.",
         "Un mismo cliente puede representar varias unidades; por ello, un conteo de unidades",
         "no equivale necesariamente a un conteo de clientes únicos."))),
-    list(titulo = "HERRAMIENTAS", icono = "calculator", texto = c(
+    list(titulo = "Herramientas", icono = "calculator", texto = c(
       paste("Incluye calculadoras y tablas de conversión como apoyo a la preparación y comparación",
         "de alternativas comerciales."),
       paste("Los resultados dependen de los valores ingresados y de la información disponible.",
         "Su consulta no sustituye las condiciones aprobadas de una negociación ni las autorizaciones requeridas."))),
-    list(titulo = "PRODUCTOS", icono = "boxes-stacked", texto = c(
+    list(titulo = "Productos", icono = "boxes-stacked", texto = c(
       paste("Presenta la ejecución de sacos y margen por producto y categoría.",
         "La clasificación de marcas y nombres comerciales facilita la lectura de los pedidos."),
       paste("Market Basket identifica productos que aparecen juntos en las compras y orienta",
         "posibles acciones de venta cruzada. Una asociación histórica no garantiza una venta futura.",
         "La sección de productos sin clasificar permite completar información pendiente."))),
-    list(titulo = "CONSULTA INDIVIDUAL", icono = "address-card", texto = c(
+    list(titulo = "Consulta Individual", icono = "address-card", texto = c(
       paste("Consolida la información disponible de una entidad mediante la búsqueda por nombre o NIT.",
         "La ficha distingue cuentas principales, cuentas de facturación relacionadas y líneas de negocio."),
       paste("Según el tipo de entidad y la información registrada, incorpora datos de contacto,",
         "gestiones, pedidos, productos, oportunidades, cartera y análisis de comportamiento.",
         "La ausencia de una sección puede corresponder a información no disponible para esa entidad."))),
-    list(titulo = "ADMINISTRAR", icono = "user-shield", texto = c(
+    list(titulo = "Administrar", icono = "user-shield", texto = c(
       "Agrupa los catálogos, las escalas de color y la configuración de los módulos transversales.",
       paste("Su disponibilidad se limita a los perfiles administradores.",
         "Las modificaciones de configuración deben mantener la coherencia de las clasificaciones",
         "y de las opciones utilizadas por los demás módulos.")))
   )
   racafeForms::racafeForm(id = "guia", ns = shiny::NS(id), variant = "plain",
-    racafeForms::racafePanel(title = "CRM Nacional · Información para la gestión comercial",
+    racafeForms::racafePanel(title = "CRM Nacional · Información para la Gestión Comercial",
       variant = "highlighted", padding = "comfortable",
       shiny::tags$p(paste("La plataforma integra información comercial, operativa y financiera para apoyar",
         "el seguimiento de resultados, la planeación de compras y la gestión de las relaciones con los clientes.")),
@@ -57,42 +57,42 @@ InicioCRMUI <- function(id) {
         racafeForms::racafeStatusBadge("INDUSTRIA NACIONAL", variant = "neutral"),
         racafeForms::racafeStatusBadge("SEGUIMIENTO COMERCIAL", variant = "neutral"),
         racafeForms::racafeStatusBadge("ACTUALIZACIÓN MANUAL", variant = "neutral"))),
-    racafeForms::racafePanel(title = "Consulta y actualización de la información", variant = "muted",
+    racafeForms::racafePanel(title = "Consulta y Actualización de la Información", variant = "muted",
       racafeForms::racafeInfoGrid(columns = 2,
-        racafeForms::racafeInfoItem("ALCANCE DE LA CONSULTA", paste("El panel derecho reúne los filtros de período,",
+        racafeForms::racafeInfoItem("Alcance de la Consulta", paste("El panel derecho reúne los filtros de período,",
           "asesor, línea de negocio, segmento y producto. La selección reduce el universo autorizado;",
           "no amplía los permisos del usuario. Algunas vistas, como Planeación, explican su alcance temporal propio.")),
-        racafeForms::racafeInfoItem("DISPONIBILIDAD DE LOS DATOS", paste("La sesión presenta la información cargada",
+        racafeForms::racafeInfoItem("Disponibilidad de los Datos", paste("La sesión presenta la información cargada",
           "al momento de su apertura. El botón Actualizar del encabezado incorpora una nueva carga disponible.",
           "La publicación de información posterior no modifica automáticamente una sesión abierta.")))),
-    shiny::tags$h3("Secciones de la plataforma"),
+    shiny::tags$h3("Secciones de la Plataforma"),
     racafeForms::racafeInfoGrid(columns = 2, lapply(secciones, function(seccion) {
       racafeForms::racafeCard(title = seccion$titulo, variant = "default", padding = "normal",
         icon = shiny::tagAppendAttributes(shiny::icon(seccion$icono), style = "color:#DA291C;"),
         shiny::tagList(lapply(seccion$texto, shiny::tags$p)))
     })),
-    racafeForms::racafePanel(title = "Alcance por usuario y responsabilidades", variant = "muted",
+    racafeForms::racafePanel(title = "Alcance por Usuario y Responsabilidades", variant = "muted",
       racafeForms::racafeInfoGrid(columns = 2,
-        racafeForms::racafeInfoItem("PERFIL COMERCIAL", paste("La información se limita a las asignaciones",
+        racafeForms::racafeInfoItem("Perfil Comercial", paste("La información se limita a las asignaciones",
           "autorizadas. En prospección se considera la creación o asignación de los registros; en tareas,",
           "la creación o asignación al responsable. La consulta de una entidad no implica autorización",
           "para editarla.")),
-        racafeForms::racafeInfoItem("PERFIL ADMINISTRADOR", paste("Dispone de un alcance ampliado de consulta",
+        racafeForms::racafeInfoItem("Perfil Administrador", paste("Dispone de un alcance ampliado de consulta",
           "y acceso a las opciones de Administración. Las acciones de modificación conservan sus validaciones",
           "y requisitos; el perfil no sustituye la aprobación de las reglas comerciales o financieras.")))),
-    racafeForms::racafePanel(title = "Criterios para la interpretación de resultados",
+    racafeForms::racafePanel(title = "Criterios para la Interpretación de Resultados",
       racafeForms::racafeInfoGrid(columns = 2,
-        racafeForms::racafeInfoItem("EJECUCIÓN Y PLANEACIÓN", paste("Los meses cerrados utilizan la información",
+        racafeForms::racafeInfoItem("Ejecución y Planeación", paste("Los meses cerrados utilizan la información",
           "financiera como referencia oficial. Las facturas sin cierre y los pedidos estimados se distinguen",
           "de esa ejecución. Una fecha prevista de facturación representa una expectativa y puede cambiar.")),
-        racafeForms::racafeInfoItem("INFORMACIÓN SIMULADA E IMPORTADA", paste("Los contactos y leads de prueba",
+        racafeForms::racafeInfoItem("Información Simulada e Importada", paste("Los contactos y leads de prueba",
           "son simulados. Los clientes existentes incorporados se identifican como CARGA INICIAL.",
           "Su ingreso reconstruido no constituye una conversión comercial observada.")),
-        racafeForms::racafeInfoItem("LECTURA DE INDICADORES", paste("El período, la unidad de medida y la fecha",
+        racafeForms::racafeInfoItem("Lectura de Indicadores", paste("El período, la unidad de medida y la fecha",
           "de corte determinan la interpretación de cada cifra. El valor cero corresponde a un resultado calculado;",
           "un guion señala que el indicador no está disponible. Las vistas en construcción no ofrecen",
           "resultados definitivos.")),
-        racafeForms::racafeInfoItem("REFERENCIAS Y LIMITACIONES", paste("Los parámetros provisionales de Variables",
+        racafeForms::racafeInfoItem("Referencias y Limitaciones", paste("Los parámetros provisionales de Variables",
           "(Bono) no constituyen una liquidación oficial. El glosario del encabezado explica los conceptos principales",
           "y el menú de escalas describe los colores empleados. Las notas de cada módulo precisan",
           "sus limitaciones.")))))
@@ -131,12 +131,12 @@ InicioCRMUI <- function(id) {
 GlosarioCRMUI <- function() {
   shiny::tags$div(class = "dropdown",
     shiny::tagAppendAttributes(racafeForms::racafeButton("glosario_crm", NULL, icon = "book-open",
-      title = "Glosario comercial", variant = "secondary", size = "xs"),
+      title = "Glosario Comercial", variant = "secondary", size = "xs"),
       `data-toggle` = "dropdown", `aria-haspopup` = "true", `aria-expanded` = "false"),
     shiny::tags$div(class = "dropdown-menu kb-scale-menu", `aria-labelledby` = "glosario_crm",
       style = paste("width:420px;min-width:0;max-width:calc(100vw - 24px);max-height:70vh;",
         "overflow-y:auto;padding:16px;"),
-      shiny::tags$h5("Glosario comercial"),
+      shiny::tags$h5("Glosario Comercial"),
       shiny::tags$dl(lapply(names(.INICIO_GLOSARIO), function(termino) shiny::tagList(
         shiny::tags$dt(termino), shiny::tags$dd(style = "margin-bottom:10px;", .INICIO_GLOSARIO[[termino]]))))))
 }
