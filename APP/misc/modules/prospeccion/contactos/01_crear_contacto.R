@@ -327,7 +327,7 @@ CrearContacto <- function(id, usuario) {
         columnas <- .accion_medir("esquema", names(CargarDatos("CRMNALCONTACTO", condicion = "1=0")))
         marcas <- list(EsReconstruido = FALSE, FuenteRegistro = "CRM", FechaImputada = FALSE)
         for (nombre in intersect(names(marcas), columnas)) fila[[nombre]] <- marcas[[nombre]]
-        .accion_medir("escritura", AgregarDatos(fila, "CRMNALCONTACTO"))
+        .accion_medir("escritura", .crm_agregar_datos(fila, "CRMNALCONTACTO"))
         .pr_invalidar("CRMNALCONTACTO")
         removeModal()
         .accion_medir("componentes", { .LimpiarValidacion(); .LimpiarFormulario() })

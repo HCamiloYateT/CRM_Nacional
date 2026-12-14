@@ -170,7 +170,7 @@ AdministrarCatalogos <- function(id, usuario, grupo, es_admin, pedidos) {
 
 
       tryCatch({
-        .admon_choices_migrar_relaciones()
+        if (!.crm_solo_lectura()) .admon_choices_migrar_relaciones()
         datos <- .admon_choices_leer()
         base_rv(datos)
         borrador_rv(datos)

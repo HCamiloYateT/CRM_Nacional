@@ -131,7 +131,7 @@
       comando <- DBI::sqlInterpolate(con, "UPDATE CRMNALNOTAS SET Archivado = 0 WHERE cons = ?id",
         id = as.numeric(original$cons[[1]]))
     } else stop("Acción no reconocida.", call. = FALSE)
-    afectadas <- DBI::dbExecute(con, comando)
+    afectadas <- .crm_db_execute(con, comando)
     if (!afectadas %in% if (accion == "editar") 0:1 else 1L) {
       stop("No fue posible actualizar el registro.", call. = FALSE)
     }

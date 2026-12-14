@@ -560,7 +560,7 @@ CalculadoraPesosExcelso <- function(id, dat_ind, usr, margenes = NULL, guardar_m
         registro <- data.frame(UsuarioCrea = usr(), FechaHoraCrea = Sys.time(),
           MarBlend = valores[[1]], MarUGQ = valores[[2]], MarSup = valores[[3]], MarEsp = valores[[4]])
         if (is.function(guardar_margenes)) guardar_margenes(registro) else {
-          racafeBD::AgregarDatos(registro, "CRMNALCPMAR")
+          .crm_agregar_datos(registro, "CRMNALCPMAR")
         }
         shiny::removeModal()
         racafeForms::racafeNotify(session, "Márgenes guardados", type = "success")

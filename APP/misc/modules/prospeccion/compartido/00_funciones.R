@@ -765,7 +765,7 @@ detectar_conversion_leads <- function(usr = "SISTEMA", facturas = fact_cliente, 
   for (i in seq_len(nrow(convertidos))) {
     fila <- data.frame(CodContacto = convertidos$CodContacto[i], NitFacturacion = convertidos$NitEfectivo[i],
                        FechaConversion = convertidos$FechaConversion[i], stringsAsFactors = FALSE)
-    AgregarDatos(fila, "CRMNALLEADCLIENTE")
+    .crm_agregar_datos(fila, "CRMNALLEADCLIENTE")
     registrar_transicion_etapa(convertidos$CodContacto[i], "LEAD", "CLIENTE", usr,
                                motivo = paste("Factura detectada NIT", convertidos$NitEfectivo[i]))
   }

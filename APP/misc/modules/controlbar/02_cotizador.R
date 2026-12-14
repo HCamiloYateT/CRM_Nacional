@@ -951,7 +951,7 @@ Cotizacion <- function(id, usuario, dat) {
           
           df_bd <- .crear_df_bd(datos_productos, consecutivo, cliente)
           
-          racafeBD::AgregarDatos(df_bd, "CRMCOTIZACION")
+          .crm_agregar_datos(df_bd, "CRMCOTIZACION")
           
           .cache_max_cot_rv(consecutivo)
           

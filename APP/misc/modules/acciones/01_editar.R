@@ -85,7 +85,7 @@ Identificacion <- function(id, usuario, codigo_contacto) {
       for (campo in campos) fila[[campo]] <- nuevos[[campo]]
       fila$UsuarioMod <- usuario(); fila$FechaHoraModi <- Sys.time()
       .confirmar_guardado({
-        ReemplazarDatos(fila, "CRMNALCONTACTO", llaves = list(CodContacto = codigo_contacto()))
+        .crm_reemplazar_datos(fila, "CRMNALCONTACTO", llaves = list(CodContacto = codigo_contacto()))
         contador_actualizaciones(isolate(contador_actualizaciones()) + 1L)
         validacion$reset()
         racafeForms::racafeNotify(session, title = "Contacto modificado exitosamente", type = "success")

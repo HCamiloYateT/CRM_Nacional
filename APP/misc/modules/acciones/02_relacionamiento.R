@@ -200,7 +200,7 @@ Relacionamiento <- function(id, usuario, codigo_contacto) {
       fila_actual$Enviado <- 1
       fila_actual$FechaHoraEnvio <- Sys.time()
       tryCatch({
-        racafeBD::ReemplazarDatos(fila_actual, "CRMNALRECORDATORIO", list(IdRecordatorio = id_rec))
+        .crm_reemplazar_datos(fila_actual, "CRMNALRECORDATORIO", list(IdRecordatorio = id_rec))
         recordatorio_trigger(recordatorio_trigger() + 1)
         racafeForms::racafeNotify(duration = 3, type = "success", title = "Recordatorio marcado como cumplido",
                                 session = shiny::getDefaultReactiveDomain())

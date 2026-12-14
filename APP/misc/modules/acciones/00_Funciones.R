@@ -65,7 +65,7 @@ registrar_transicion_etapa <- function(cod_contacto, etapa_anterior, etapa_nueva
   if ("EsReconstruido" %in% names(CargarDatos("CRMNALHISTORIALETAPA", condicion = "1=0"))) {
     registro_historial$EsReconstruido <- FALSE
   }
-  AgregarDatos(registro_historial, "CRMNALHISTORIALETAPA")
+  .crm_agregar_datos(registro_historial, "CRMNALHISTORIALETAPA")
 }
 # Muestra notificacion de error al usuario
 NotificarError <- function(error, operacion, codigo_contacto = NULL) {
@@ -219,7 +219,7 @@ cargar_info_empresarial_directorio <- function(cod_contacto) {
 guardar_info_empresarial_directorio <- function(cod_contacto, correo_empresarial, usr) {
   fila <- data.frame(CodContacto = cod_contacto, CorreoGeneral = if (EsVacio(correo_empresarial)) NA_character_ else trimws(correo_empresarial),
                      UsuarioMod = usr, FechaHoraModi = Sys.time(), stringsAsFactors = FALSE)
-  ReemplazarDatos(fila, "CRMNALDIRECTORIOEMPRESARIAL", llaves = list(CodContacto = cod_contacto))
+  .crm_reemplazar_datos(fila, "CRMNALDIRECTORIOEMPRESARIAL", llaves = list(CodContacto = cod_contacto))
 }
 # Lista los telefonos del directorio de un contacto
 listar_telefonos_directorio <- function(cod_contacto) {
@@ -230,12 +230,12 @@ registrar_telefono_directorio <- function(cod_contacto, telefono, usr) {
   fila <- data.frame(IdTelefono = .generar_id_telefono(), CodContacto = cod_contacto,
                      Telefono = trimws(telefono), UsuarioCrea = usr, FechaHoraCrea = Sys.time(),
                      stringsAsFactors = FALSE)
-  AgregarDatos(fila, "CRMNALDIRECTORIOTELEFONO")
+  .crm_agregar_datos(fila, "CRMNALDIRECTORIOTELEFONO")
 }
 # Elimina un telefono del directorio
 eliminar_telefono_directorio <- function(id_telefono) {
   vacio <- CargarDatos("CRMNALDIRECTORIOTELEFONO", condicion = "1=0")
-  ReemplazarDatos(vacio, "CRMNALDIRECTORIOTELEFONO", llaves = list(IdTelefono = id_telefono))
+  .crm_reemplazar_datos(vacio, "CRMNALDIRECTORIOTELEFONO", llaves = list(IdTelefono = id_telefono))
 }
 # Lista las redes sociales del directorio de un contacto
 listar_redes_directorio <- function(cod_contacto) {
@@ -245,12 +245,12 @@ listar_redes_directorio <- function(cod_contacto) {
 registrar_red_social_directorio <- function(cod_contacto, tipo_red, usuario_red) {
   fila <- data.frame(IdRed = .generar_id_red(), CodContacto = cod_contacto,
                      TipoRedSocial = tipo_red, UsuarioRed = usuario_red, stringsAsFactors = FALSE)
-  AgregarDatos(fila, "CRMNALDIRECTORIORED")
+  .crm_agregar_datos(fila, "CRMNALDIRECTORIORED")
 }
 # Elimina una red social del directorio
 eliminar_red_social_directorio <- function(id_red) {
   vacio <- CargarDatos("CRMNALDIRECTORIORED", condicion = "1=0")
-  ReemplazarDatos(vacio, "CRMNALDIRECTORIORED", llaves = list(IdRed = id_red))
+  .crm_reemplazar_datos(vacio, "CRMNALDIRECTORIORED", llaves = list(IdRed = id_red))
 }
 # Lista las personas de contacto del directorio, con sus redes en HTML
 listar_personas_directorio <- function(cod_contacto) {
@@ -285,26 +285,26 @@ registrar_persona_directorio <- function(cod_contacto, nombre, cargo, telefono, 
     Correo = if (EsVacio(correo)) NA_character_ else trimws(correo), UsuarioCrea = usr, FechaHoraCrea = Sys.time(),
     stringsAsFactors = FALSE
   )
-  AgregarDatos(fila, "CRMNALDIRECTORIOPERSONA")
+  .crm_agregar_datos(fila, "CRMNALDIRECTORIOPERSONA")
   id_persona
 }
 # Elimina una persona de contacto y sus redes sociales asociadas
 eliminar_persona_directorio <- function(id_persona) {
   vacio_persona <- CargarDatos("CRMNALDIRECTORIOPERSONA", condicion = "1=0")
-  ReemplazarDatos(vacio_persona, "CRMNALDIRECTORIOPERSONA", llaves = list(IdPersona = id_persona))
+  .crm_reemplazar_datos(vacio_persona, "CRMNALDIRECTORIOPERSONA", llaves = list(IdPersona = id_persona))
   
   redes <- tryCatch(CargarDatos("CRMNALDIRECTORIOPERSONARED") %>% filter(IdPersona == id_persona),
                     error = function(e) data.frame(IdRed = character()))
   vacio_red <- redes %>% filter(FALSE)
   for (id_red in redes$IdRed) {
-    ReemplazarDatos(vacio_red, "CRMNALDIRECTORIOPERSONARED", llaves = list(IdRed = id_red))
+    .crm_reemplazar_datos(vacio_red, "CRMNALDIRECTORIOPERSONARED", llaves = list(IdRed = id_red))
   }
 }
 # Registra una red social asociada a una persona de contacto
 registrar_red_social_persona_directorio <- function(id_persona, tipo_red, usuario_red) {
   fila <- data.frame(IdRed = .generar_id_red(), IdPersona = id_persona,
                      TipoRedSocial = tipo_red, UsuarioRed = usuario_red, stringsAsFactors = FALSE)
-  AgregarDatos(fila, "CRMNALDIRECTORIOPERSONARED")
+  .crm_agregar_datos(fila, "CRMNALDIRECTORIOPERSONARED")
 }
 # Arma el link HTML (icono + href) de una red social
 .linea_red_social <- function(tipo, usuario) {
@@ -334,7 +334,7 @@ guardar_ubicacion_contacto <- function(cod_contacto, pais, depto, mpio, direccio
                      Localidad = localidad, Barrio = barrio, Direccion = direccion,
                      lat = lat, lng = lng, UsuarioMod = usr, FechaHoraModi = Sys.time(),
                      stringsAsFactors = FALSE)
-  ReemplazarDatos(fila, "CRMNALUBICACION", llaves = list(CodContacto = cod_contacto))
+  .crm_reemplazar_datos(fila, "CRMNALUBICACION", llaves = list(CodContacto = cod_contacto))
 }
 # Carga la ubicacion principal de un contacto
 cargar_ubicacion_contacto <- function(cod_contacto) {
@@ -353,7 +353,7 @@ registrar_sucursal_contacto <- function(cod_contacto, nombre, tipo, depto, mpio,
     if (nrow(sucursales) > 0) {
       for (id in sucursales$IdSucursal) {
         fila_desmarcada <- sucursales %>% filter(IdSucursal == id) %>% mutate(EsPrincipal = 0)
-        ReemplazarDatos(fila_desmarcada, "CRMNALSUCURSALES", llaves = list(IdSucursal = id))
+        .crm_reemplazar_datos(fila_desmarcada, "CRMNALSUCURSALES", llaves = list(IdSucursal = id))
       }
     }
   }
@@ -361,12 +361,12 @@ registrar_sucursal_contacto <- function(cod_contacto, nombre, tipo, depto, mpio,
                      Tipo = tipo, Depto = depto, Mpio = mpio, Localidad = localidad, Barrio = barrio,
                      Direccion = direccion, lat = lat, lng = lng, EsPrincipal = as.numeric(es_principal),
                      UsuarioCrea = usr, FechaHoraCrea = Sys.time(), stringsAsFactors = FALSE)
-  AgregarDatos(fila, "CRMNALSUCURSALES")
+  .crm_agregar_datos(fila, "CRMNALSUCURSALES")
 }
 # Elimina una sucursal
 eliminar_sucursal_contacto <- function(id_sucursal) {
   vacio <- CargarDatos("CRMNALSUCURSALES", condicion = "1=0")
-  ReemplazarDatos(vacio, "CRMNALSUCURSALES", llaves = list(IdSucursal = id_sucursal))
+  .crm_reemplazar_datos(vacio, "CRMNALSUCURSALES", llaves = list(IdSucursal = id_sucursal))
 }
 # Autocompleta direccion contra Places API (Google)
 google_autocompletar_direccion <- function(texto, pais_iso2 = "CO") {
@@ -493,7 +493,7 @@ guardar_potencial_contacto <- function(cod_contacto, es_tostador, alianza, detal
     Observaciones = observaciones, UsuarioMod = usr, FechaHoraModi = Sys.time(),
     stringsAsFactors = FALSE
   )
-  ReemplazarDatos(fila, "CRMNALPOTENCIAL", llaves = list(CodContacto = cod_contacto))
+  .crm_reemplazar_datos(fila, "CRMNALPOTENCIAL", llaves = list(CodContacto = cod_contacto))
 }
 
 ## Relacionamiento ----
@@ -527,7 +527,7 @@ registrar_relacionamiento <- function(cod_contacto, tipo, comentario, usr) {
   fila <- data.frame(IdRelacionamiento = .generar_id_relacionamiento(), CodContacto = cod_contacto,
                      TipoGestion = tipo, Comentario = comentario, UsuarioCrea = usr,
                      FechaHoraCrea = Sys.time(), stringsAsFactors = FALSE)
-  AgregarDatos(fila, "CRMNALRELACIONAMIENTO")
+  .crm_agregar_datos(fila, "CRMNALRELACIONAMIENTO")
 }
 # Lista el historial de relacionamiento de un contacto
 listar_relacionamiento <- function(cod_contacto) {
@@ -547,7 +547,7 @@ registrar_recordatorio <- function(cod_contacto, asesor, fecha, canal, mensaje, 
                      FechaRecordatorio = fecha, Canal = canal, Mensaje = mensaje, Enviado = 0,
                      FechaHoraEnvio = as.POSIXct(NA), UsuarioCrea = usr, FechaHoraCrea = Sys.time(),
                      stringsAsFactors = FALSE)
-  AgregarDatos(fila, "CRMNALRECORDATORIO")
+  .crm_agregar_datos(fila, "CRMNALRECORDATORIO")
 }
 # Lista los recordatorios de un contacto (pendientes primero)
 listar_recordatorio <- function(cod_contacto) {
@@ -597,7 +597,7 @@ registrar_alianza_prospecto <- function(cod_contacto, cod_cliente_aliado, usr, o
     IdAlianza = .generar_id_alianza(), CodContacto = cod_contacto, CodClienteAliado = cod_cliente_aliado,
     UsuarioCrea = usr, FechaHoraCrea = Sys.time(), Observacion = observacion, stringsAsFactors = FALSE
   )
-  AgregarDatos(fila, "CRMNALPROSPECTOALIANZA")
+  .crm_agregar_datos(fila, "CRMNALPROSPECTOALIANZA")
   invisible(fila)
 }
 # Promueve un Contacto a Prospecto, registrando sus alianzas
@@ -622,7 +622,7 @@ convertir_contacto_a_prospecto <- function(cod_contacto, cods_cliente_aliado, us
     CodContacto = cod_contacto, FechaConversion = Sys.time(), CodLinNegocio = linea$cod,
     LinNegocio = linea$nombre, Asesor = asesor, Segmento = segmento, stringsAsFactors = FALSE
   )
-  AgregarDatos(fila_lead, "CONTACTOLEAD")
+  .crm_agregar_datos(fila_lead, "CONTACTOLEAD")
   registrar_transicion_etapa(cod_contacto, etapa_anterior, "LEAD", usr)
   invisible(fila_lead)
 }
@@ -641,7 +641,7 @@ convertir_prospecto_a_lead <- function(cod_contacto, asesor, segmento, linea_neg
 registrar_vinculo_nit <- function(cod_contacto, nit_vinculado, usr, observacion = NA_character_) {
   fila <- data.frame(CodContacto = cod_contacto, NitVinculado = nit_vinculado, UsuarioVinculo = usr,
                      FechaHoraVinculo = Sys.time(), Observacion = observacion, stringsAsFactors = FALSE)
-  ReemplazarDatos(fila, "CRMNALVINCULONIT", llaves = list(CodContacto = cod_contacto))
+  .crm_reemplazar_datos(fila, "CRMNALVINCULONIT", llaves = list(CodContacto = cod_contacto))
 }
 # Carga el vinculo de NIT de un contacto, si existe
 cargar_vinculo_nit <- function(cod_contacto) {
@@ -658,7 +658,7 @@ registrar_descarte <- function(cod_contacto, etapa, razon1, razon2, razon3, usr)
     CodContacto = cod_contacto, Etapa = etapa, Razon1 = razon1, Razon2 = razon2, Razon3 = razon3,
     UsuarioMod = usr, FechaHoraModi = Sys.time(), stringsAsFactors = FALSE
   )
-  ReemplazarDatos(fila, "CRMNALDESCARTE", llaves = list(CodContacto = cod_contacto))
+  .crm_reemplazar_datos(fila, "CRMNALDESCARTE", llaves = list(CodContacto = cod_contacto))
   invisible(fila)
 }
 .accion_cliente_activo <- function(codigo, fila = NULL, cargar = CargarDatos) {
@@ -704,7 +704,7 @@ descartar_generico <- function(cod_contacto, etapa_origen, motivo, usr, razon1 =
   fila_actual$UsuarioMod       <- usr
   fila_actual$FechaHoraModi    <- Sys.time()
   
-  ReemplazarDatos(fila_actual, "CRMNALCONTACTO", llaves = list(CodContacto = cod_contacto))
+  .crm_reemplazar_datos(fila_actual, "CRMNALCONTACTO", llaves = list(CodContacto = cod_contacto))
   registrar_transicion_etapa(cod_contacto, etapa_origen, "DESCARTADO", usr, motivo = motivo)
   
   # Razon1 separada del motivo completo — si el caller no la provee
@@ -752,7 +752,7 @@ reactivar_contacto <- function(cod_contacto, usr) {
   fila_actual$UsuarioMod    <- usr
   fila_actual$FechaHoraModi <- Sys.time()
   
-  ReemplazarDatos(fila_actual, "CRMNALCONTACTO", llaves = list(CodContacto = cod_contacto))
+  .crm_reemplazar_datos(fila_actual, "CRMNALCONTACTO", llaves = list(CodContacto = cod_contacto))
   registrar_transicion_etapa(cod_contacto, "DESCARTADO", etapa_origen, usr, motivo = "Reactivación")
   invisible(fila_actual)
 }
@@ -802,7 +802,7 @@ registrar_oportunidad <- function(cod_contacto, linnegcod, categoria, producto,
     }
     fila$FrecuenciaDias <- as.numeric(frecuencia)
   }
-  racafeBD::AgregarDatos(fila, "CRMNALCLOPT")
+  .crm_agregar_datos(fila, "CRMNALCLOPT")
   invisible(fila)
 }
 # Lista las oportunidades de un contacto (sin uso detectado hoy; revisar)
@@ -834,7 +834,7 @@ descartar_oportunidad <- function(id_oportunidad, razon, usr) {
   
   fila_actual$Descartado <- "SI"
   fila_actual$Razon <- razon
-  ReemplazarDatos(fila_actual, "CRMNALCLOPT", llaves = list(IdOportunidad = id_oportunidad))
+  .crm_reemplazar_datos(fila_actual, "CRMNALCLOPT", llaves = list(IdOportunidad = id_oportunidad))
   invisible(fila_actual)
 }
 ## Crear Tarea ----

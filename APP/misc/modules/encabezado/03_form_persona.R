@@ -135,7 +135,7 @@ IndFormulario <- function(id, identidad, dat, usr, ncliente,
       }
       payload$FecProceso <- Sys.time()
       payload$Usr <- as.character(usr())
-      racafeBD::AgregarDatos(payload, "CRMNALCLIENTE")
+      .crm_agregar_datos(payload, "CRMNALCLIENTE")
       racafeForms::racafeNotify(type = "success", title = mensaje, session = shiny::getDefaultReactiveDomain())
       refresh(isolate(refresh()) + 1L)
     }

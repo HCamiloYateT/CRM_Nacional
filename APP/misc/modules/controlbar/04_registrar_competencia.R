@@ -91,7 +91,7 @@ RegistrarCompetencia <- function(id, usr) {
                    "WHERE UPPER(TRIM(Competencia)) = UPPER(TRIM(?nombre))"),
             comentario = comentario, nombre = pendiente$competencia
           )
-          filas <- DBI::dbExecute(conexion, sql_actualizacion)
+          filas <- .crm_db_execute(conexion, sql_actualizacion)
           if (filas != 1L) stop("No se pudo actualizar la competencia existente.", call. = FALSE)
           "comentario"
         } else {
@@ -103,7 +103,7 @@ RegistrarCompetencia <- function(id, usr) {
             Observaciones = pendiente$observaciones,
             stringsAsFactors = FALSE
           )
-          DBI::dbWriteTable(conexion, "CRMNALCOMPETENCIA", registro,
+          .crm_db_write_table(conexion, "CRMNALCOMPETENCIA", registro,
                             append = TRUE, row.names = FALSE)
           "competencia"
         }
