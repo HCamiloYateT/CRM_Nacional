@@ -1,71 +1,111 @@
 ---
-title: "Cotización Comercial"
-date: ""
+title: ""
 output:
   pdf_document:
-    keep_tex: false
-geometry: margin=1.8cm
-fontsize: 10pt
+    latex_engine: xelatex
+params:
+  encabezado: NA
+  productos: NA
+  forma_pago: NA
+  total_general: NA
+  divisa: NA
+  logo: null
+  logo_secundario: null
 header-includes:
   - \usepackage{booktabs}
+  - \usepackage{graphicx}
+  - \usepackage{float}
+  - \usepackage{geometry}
+  - \geometry{margin=1.5cm}
   - \usepackage{array}
-params:
-  encabezado: null
-  productos: null
-  forma_pago: ""
-  total_general: 0
-  divisa: ""
-  logo: null
+  - \usepackage{tabu}
 ---
 
-```{r configuracion, include=FALSE}
+```{r setup, include=FALSE}
+options(kableExtra.latex.load_packages = FALSE, scipen = 999)
+options(kableExtra.latex.table_envir = "table")
 knitr::opts_chunk$set(echo = FALSE, warning = FALSE, message = FALSE)
-stopifnot(is.data.frame(params$encabezado), is.data.frame(params$productos))
-stopifnot(all(c("Campo1", "Valor1", "Campo2", "Valor2") %in% names(params$encabezado)))
-stopifnot(all(c("Descripcion", "Kilos", "Precio_Kilo", "Total") %in% names(params$productos)))
-numero <- function(x, decimales = 0L) {
-  formatC(as.numeric(x), format = "f", digits = decimales, big.mark = ".", decimal.mark = ",")
-}
+library(kableExtra)
+library(dplyr)
 ```
 
-```{r logo, out.width='3cm', fig.align='right'}
-if (length(params$logo) == 1L && !is.na(params$logo) && file.exists(params$logo)) {
-  knitr::include_graphics(params$logo)
-}
+```{r logo-principal, out.height='2cm', fig.align='center'}
+knitr::include_graphics(params$logo)
 ```
 
-```{r encabezado, results='asis'}
-encabezado <- params$encabezado[c("Campo1", "Valor1", "Campo2", "Valor2")]
-encabezado[] <- lapply(encabezado, function(x) ifelse(is.na(x), "", as.character(x)))
-tabla <- knitr::kable(encabezado, format = "latex", booktabs = TRUE, col.names = NULL,
-  row.names = FALSE, align = c("l", "l", "l", "l"), escape = TRUE)
-cat(sub("{llll}", "{p{2.5cm}p{4.5cm}p{2cm}p{5cm}}", tabla, fixed = TRUE))
+```{r logo-secundario, out.height='2cm', fig.align='center'}
+knitr::include_graphics(params$logo_secundario)
 ```
 
-## Productos Cotizados
+\vspace{0.5cm}
 
-```{r productos, results='asis'}
-productos <- params$productos[c("Descripcion", "Kilos", "Precio_Kilo", "Total")]
-productos$Kilos <- numero(productos$Kilos, 2L)
-productos$Precio_Kilo <- numero(productos$Precio_Kilo, 2L)
-productos$Total <- numero(productos$Total, 2L)
-tabla <- knitr::kable(productos, format = "latex", booktabs = TRUE, row.names = FALSE,
-  col.names = c("Producto, Presentación y Empaque", "Cantidad (kg)", "Precio/kg", "Total"),
-  align = c("l", "r", "r", "r"), escape = TRUE)
-cat(sub("{lrrr}", "{p{7.2cm}rrr}", tabla, fixed = TRUE))
+```{r encabezado1, results='asis'}
+t1 <- params$encabezado %>%
+  mutate(across(where(is.character), stringr::str_to_upper))
+
+kable(t1, "latex", booktabs = TRUE, col.names = NULL, align = c("l", "l", "l", "l")) %>%
+  kable_styling(latex_options = c("hold_position"), font_size = 10, full_width = TRUE) %>%
+  column_spec(1, bold = TRUE) %>%
+  column_spec(3, bold = TRUE)
 ```
 
-## Valor y Forma de Pago
+\vspace{0.5cm}
 
-```{r condiciones, results='asis'}
-condiciones <- data.frame(
-  Concepto = c("Divisa", "Total de la Cotización", "Forma de Pago"),
-  Detalle = c(as.character(params$divisa), numero(params$total_general, 2L), as.character(params$forma_pago))
-)
-tabla <- knitr::kable(condiciones, format = "latex", booktabs = TRUE, col.names = NULL,
-  row.names = FALSE, align = c("l", "l"), escape = TRUE)
-cat(sub("{ll}", "{p{4cm}p{10cm}}", tabla, fixed = TRUE))
+\begin{center}
+\textbf{\LARGE COTIZACIÓN}
+\end{center}
+
+\vspace{0.5cm}
+
+```{r productos}
+t1 <- params$productos %>%
+  mutate(Kilos = scales::comma(Kilos, accuracy=1),
+         Precio_Kilo = scales::dollar(Precio_Kilo, accuracy=1),
+         Total = scales::dollar(Total, accuracy=1))
+
+kable(t1, "latex", booktabs = TRUE, align = c("l", "c", "r", "r"),
+      col.names = c("Descripción", "Kilos", "Precio/Kilo", "Total")) %>%
+  kable_styling(latex_options = "hold_position", font_size = 10, full_width = FALSE) %>%
+  column_spec(1, width = "10cm") %>%
+  column_spec(2, width = "1.5cm") %>%
+  column_spec(3, width = "1.5cm") %>%
+  column_spec(4, width = "3cm") %>%
+  row_spec(0, bold = TRUE) %>%
+  row_spec(seq_len(nrow(t1)), extra_latex_after = "\\addlinespace")
 ```
 
-Los precios y el total se expresan en la divisa indicada. La vigencia de esta cotización corresponde a las fechas
-señaladas en el encabezado.
+```{r totales}
+ t1 <- data.frame(
+   Descripcion="TOTAL",
+   Kilos="",
+   Precio_Kilo="",
+   Total= scales::dollar(params$total_general, accuracy = 1)
+ )
+
+kable(t1, "latex", booktabs = TRUE, align = c("l", "c", "r", "r"), col.names = NULL) %>%
+  kable_styling(latex_options = "hold_position", font_size = 10, full_width = FALSE) %>%
+  column_spec(1, width = "10cm") %>%
+  column_spec(2, width = "1.5cm") %>%
+  column_spec(3, width = "1.5cm") %>%
+  column_spec(4, width = "3cm") %>%
+  row_spec(0:nrow(t1), bold = TRUE)
+```
+
+\vspace{0.5cm}
+
+\noindent
+\textbf{Término de Pago:} `r params$forma_pago`\
+\textbf{Divisa:} `r params$divisa`\
+
+\vspace{1cm}
+
+Este valor debe ser consignado en alguna de las siguientes cuentas bancarias: Davivienda cuenta Corriente 470169983595 Bancolombia cuenta Corriente 1260970365-4
+
+\vspace{1cm}
+
+\footnotesize
+Operación realizada a través de la Bolsa Nacional Agropecuaria. No Efectuar Retención en la Fuente. Art 1 Decr 574 de 2002
+
+\vspace{0.5cm}
+
+Cualquier información adicional por favor escribir a comercial@racafe.com

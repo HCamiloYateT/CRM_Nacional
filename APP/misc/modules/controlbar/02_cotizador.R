@@ -32,11 +32,11 @@
 .COT_APP_ROOT <- .cot_resolver_app_root()
 .COT_RMD_PATH <- file.path(.COT_APP_ROOT, "misc", "modules", "controlbar", "cotizacion.Rmd")
 # El documento PDF necesita un archivo; obtener el logo del mismo repositorio compartido.
-.cot_logo_compartido <- function(base_url = .url_compartido) {
+.cot_logo_compartido <- function(base_url = .url_compartido, archivo = "logo2.png") {
   ruta <- tempfile("crm-logo-", fileext = ".png")
   completo <- FALSE
   on.exit(if (!completo) unlink(ruta), add = TRUE)
-  estado <- utils::download.file(paste0(base_url, "/img/logo2.png"), ruta, mode = "wb", quiet = TRUE)
+  estado <- utils::download.file(paste0(base_url, "/img/", archivo), ruta, mode = "wb", quiet = TRUE)
   if (estado != 0L || !file.exists(ruta) || file.info(ruta)$size == 0) {
     stop("No fue posible descargar el logo de Compartido para la cotización.", call. = FALSE)
   }
@@ -933,6 +933,8 @@ Cotizacion <- function(id, usuario, dat) {
           )
           
           on.exit(unlink(params$logo), add = TRUE)
+          params$logo_secundario <- .cot_logo_compartido(archivo = "logo.png")
+          on.exit(unlink(params$logo_secundario), add = TRUE)
           directorio_pdf <- tempfile("crm-cotizacion-")
           dir.create(directorio_pdf)
           on.exit(unlink(directorio_pdf, recursive = TRUE), add = TRUE)
