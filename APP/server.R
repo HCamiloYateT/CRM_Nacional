@@ -16,11 +16,15 @@ server <- function(input, output, session) {
     if (is.null(session$groups)) "ANALÍTICA" else stringr::str_to_upper(session$groups)
   })
   
+  if (.crm_solo_lectura(session)) {
+    shiny::insertUI(selector = ".content-wrapper", where = "afterBegin", ui = .crm_revision_ui())
+  }
+
   # Administración ----
   es_admin <- reactive({
     usuario_actual <- stringr::str_to_upper(stringr::str_trim(usuario()))
     grupos_actuales <- stringr::str_to_upper(stringr::str_trim(grupo()))
-    (!identical(usuario_actual, "SIN IDENTIFICAR") &&
+    .crm_es_revisor(usuario_actual) || (!identical(usuario_actual, "SIN IDENTIFICAR") &&
        (identical(usuario_actual, "JONATHAN CAÑON") ||
       any(grupos_actuales %in% c("ANALÍTICA", "ANALITICA"))))
   })

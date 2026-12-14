@@ -218,7 +218,7 @@ MigrarCartera <- function(id, usr, es_admin, clientes_raw,
             Asesor = asesor_destino, NumMesesRecuperar, Excluir
           )
         if (!nrow(payload)) stop("No hay cuentas disponibles para migrar.")
-        racafeBD::AgregarDatos(payload, "CRMNALCLIENTE")
+        .crm_agregar_datos(payload, "CRMNALCLIENTE")
         vigente <- racafeBD::CargarDatos("CRMNALCLIENTE")
         cartera_rv(vigente)
         clientes_raw(vigente)

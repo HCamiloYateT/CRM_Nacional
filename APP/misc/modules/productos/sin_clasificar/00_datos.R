@@ -198,7 +198,7 @@
       }
       campos <- intersect(c("Categoria", "Producto", "UsuarioMod", "FechaHoraModi"), names(fila))
       cambios <- vapply(campos, function(n) paste(columna(n), "=", literal(fila[[n]][[1]])), character(1))
-      DBI::dbExecute(con, paste0("UPDATE CRMNALPRODS SET ", paste(cambios, collapse = ", "), " WHERE ", donde))
+      .crm_db_execute(con, paste0("UPDATE CRMNALPRODS SET ", paste(cambios, collapse = ", "), " WHERE ", donde))
     }
   }
   if (propia) DBI::dbWithTransaction(con, escribir()) else escribir()

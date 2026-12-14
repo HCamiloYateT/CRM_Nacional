@@ -118,7 +118,7 @@
   list(pedidos = pedidos, lotes = lotes, detalle = detalle)
 }
 
-.pen_guardar_oc <- function(lote, orden, usuario, guardar = racafeBD::AgregarDatos) {
+.pen_guardar_oc <- function(lote, orden, usuario, guardar = .crm_agregar_datos) {
   codigo <- suppressWarnings(as.numeric(lote))
   if (length(codigo) != 1L || !is.finite(codigo) || codigo <= 0 || codigo != trunc(codigo)) {
     stop("El lote no es válido.")

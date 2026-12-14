@@ -41,6 +41,7 @@
 }
 
 .admon_choices_guardar <- function(catalogos) {
+  .crm_exigir_escritura()
   .admon_choices_validar(catalogos)
   carpeta <- dirname(.ADMON_CHOICES_RDS)
   archivo <- tempfile("choices_", tmpdir = carpeta, fileext = ".rds")
@@ -239,6 +240,7 @@
 }
 
 .admon_usuarios_persistir <- function(datos) {
+  .crm_exigir_escritura()
   datos <- .admon_usuarios_validar(datos)
   carpeta <- dirname(.ADMON_USUARIOS_RDS)
   archivo <- tempfile("usuarios_", tmpdir = carpeta, fileext = ".rds")
