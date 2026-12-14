@@ -1,0 +1,71 @@
+---
+title: "Cotización Comercial"
+date: ""
+output:
+  pdf_document:
+    keep_tex: false
+geometry: margin=1.8cm
+fontsize: 10pt
+header-includes:
+  - \usepackage{booktabs}
+  - \usepackage{array}
+params:
+  encabezado: null
+  productos: null
+  forma_pago: ""
+  total_general: 0
+  divisa: ""
+  logo: null
+---
+
+```{r configuracion, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE, warning = FALSE, message = FALSE)
+stopifnot(is.data.frame(params$encabezado), is.data.frame(params$productos))
+stopifnot(all(c("Campo1", "Valor1", "Campo2", "Valor2") %in% names(params$encabezado)))
+stopifnot(all(c("Descripcion", "Kilos", "Precio_Kilo", "Total") %in% names(params$productos)))
+numero <- function(x, decimales = 0L) {
+  formatC(as.numeric(x), format = "f", digits = decimales, big.mark = ".", decimal.mark = ",")
+}
+```
+
+```{r logo, out.width='3cm', fig.align='right'}
+if (length(params$logo) == 1L && !is.na(params$logo) && file.exists(params$logo)) {
+  knitr::include_graphics(params$logo)
+}
+```
+
+```{r encabezado, results='asis'}
+encabezado <- params$encabezado[c("Campo1", "Valor1", "Campo2", "Valor2")]
+encabezado[] <- lapply(encabezado, function(x) ifelse(is.na(x), "", as.character(x)))
+tabla <- knitr::kable(encabezado, format = "latex", booktabs = TRUE, col.names = NULL,
+  row.names = FALSE, align = c("l", "l", "l", "l"), escape = TRUE)
+cat(sub("{llll}", "{p{2.5cm}p{4.5cm}p{2cm}p{5cm}}", tabla, fixed = TRUE))
+```
+
+## Productos Cotizados
+
+```{r productos, results='asis'}
+productos <- params$productos[c("Descripcion", "Kilos", "Precio_Kilo", "Total")]
+productos$Kilos <- numero(productos$Kilos, 2L)
+productos$Precio_Kilo <- numero(productos$Precio_Kilo, 2L)
+productos$Total <- numero(productos$Total, 2L)
+tabla <- knitr::kable(productos, format = "latex", booktabs = TRUE, row.names = FALSE,
+  col.names = c("Producto, Presentación y Empaque", "Cantidad (kg)", "Precio/kg", "Total"),
+  align = c("l", "r", "r", "r"), escape = TRUE)
+cat(sub("{lrrr}", "{p{7.2cm}rrr}", tabla, fixed = TRUE))
+```
+
+## Valor y Forma de Pago
+
+```{r condiciones, results='asis'}
+condiciones <- data.frame(
+  Concepto = c("Divisa", "Total de la Cotización", "Forma de Pago"),
+  Detalle = c(as.character(params$divisa), numero(params$total_general, 2L), as.character(params$forma_pago))
+)
+tabla <- knitr::kable(condiciones, format = "latex", booktabs = TRUE, col.names = NULL,
+  row.names = FALSE, align = c("l", "l"), escape = TRUE)
+cat(sub("{ll}", "{p{4cm}p{10cm}}", tabla, fixed = TRUE))
+```
+
+Los precios y el total se expresan en la divisa indicada. La vigencia de esta cotización corresponde a las fechas
+señaladas en el encabezado.

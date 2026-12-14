@@ -908,6 +908,9 @@ Cotizacion <- function(id, usuario, dat) {
 
         
         tryCatch({
+          if (!file.exists(.COT_RMD_PATH)) {
+            stop("Falta la plantilla cotizacion.Rmd para generar el PDF. Contacte al administrador.", call. = FALSE)
+          }
           consecutivo <- .obtener_max_cotizacion() + 1L
           vendedor <- .obtener_datos_vendedor()
           cliente <- cliente_actual_r()
@@ -930,12 +933,16 @@ Cotizacion <- function(id, usuario, dat) {
           )
           
           on.exit(unlink(params$logo), add = TRUE)
-          if (!file.exists(.COT_RMD_PATH)) {
-            stop("Falta la plantilla cotizacion.Rmd para generar el PDF. Contacte al administrador.", call. = FALSE)
+          directorio_pdf <- tempfile("crm-cotizacion-")
+          dir.create(directorio_pdf)
+          on.exit(unlink(directorio_pdf, recursive = TRUE), add = TRUE)
+          ruta_pdf <- rmarkdown::render(input = .COT_RMD_PATH, output_file = "cotizacion.pdf",
+            output_dir = directorio_pdf, intermediates_dir = directorio_pdf, params = params,
+            envir = new.env(parent = globalenv()), quiet = FALSE, encoding = "UTF-8")
+          if (!file.copy(ruta_pdf, file, overwrite = TRUE)) {
+            stop("No fue posible preparar la descarga de la cotización.")
           }
-          rmarkdown::render(input = .COT_RMD_PATH, output_file = file, params = params,
-                            envir = new.env(parent = globalenv()), quiet = FALSE, encoding = "UTF-8")
-          
+
           if (!file.exists(file) || file.info(file)$size <= 0) {
             stop("El PDF no fue generado correctamente.")
           }
